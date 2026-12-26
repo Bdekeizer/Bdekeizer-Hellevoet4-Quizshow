@@ -39,7 +39,7 @@ function options(interactive=false){
       (enabled?'':'disabled')+'><span class="letter">'+o.id+'</span><span class="choice">'+esc(o.label)+'</span>'+tally+'</button>';
   }).join('')+'</div>';
 }
-const questionHeader=()=>'<div class="statusline"><div><p class="eyebrow">RONDE '+state.question.round+' · '+esc(rounds[state.question.round-1])+'</p><span class="muted">Vraag '+state.question.ordinal+' / 50</span></div><div class="timer" id="timer">—</div></div>'+progress();
+const questionHeader=()=>'<div class="statusline"><div><p class="eyebrow">RONDE '+state.question.round+' · '+esc(rounds[state.question.round-1])+'</p><span class="muted">'+(state.trial?'Testavond · ':'')+'Vraag '+state.question.ordinal+' / 50</span></div><div class="timer" id="timer">—</div></div>'+progress();
 function answerInfo(){
   const result=state.result;
   if(!result)return '';
@@ -80,17 +80,17 @@ function intermission(){
 function castButtons(){
   document.querySelectorAll('[data-option]').forEach(el=>el.onclick=busy(async()=>{
     if(state.phase!=='OPEN'||state.ownVote)return;
-    const questionId=state.question.id, optionId=el.dataset.option;
+    const questionId=state.question.id, optionId=el.dataset.option, trialTurn=state.trialTurn;
     document.querySelectorAll('[data-option]').forEach(b=>b.disabled=true);
     try{
-      const response=await api('/api/room/'+room+'/vote',{questionId,optionId,commandId:crypto.randomUUID()});
-      if(response.accepted&&state?.question?.id===questionId&&!state.ownVote){
+      const response=await api('/api/room/'+room+'/vote',{questionId,optionId,trialTurn,commandId:crypto.randomUUID()});
+      if(response.accepted&&state?.question?.id===questionId&&state.trialTurn===trialTurn&&!state.ownVote){
         state.ownVote=optionId;render();
       }
       if(!connected)roomSync.refresh();
     }catch(e){
       await roomSync.refresh();
-      if(state?.phase==='OPEN'&&!state.ownVote&&state.question.id===questionId&&(state.deadline===null||Date.now()+clockOffset<state.deadline))
+      if(state?.phase==='OPEN'&&!state.ownVote&&state.question.id===questionId&&trialTurn===state.trialTurn&&(state.deadline===null||Date.now()+clockOffset<state.deadline))
         document.querySelectorAll('[data-option]').forEach(b=>b.disabled=false);
       throw e
     }
@@ -165,7 +165,7 @@ function renderAudience(tv){
   let html;
   if(phase==='LOBBY'){
     html=tv?lobby():'<section class="hero waiting">'+show.photo(0)+
-      '<p class="eyebrow">Je bent binnen</p><h1>'+esc(state.ownName)+'</h1><p>Wacht tot de quizmaster begint.</p></section>';
+      '<p class="eyebrow">'+(state.trial?'Testavond · ':'')+'Je bent binnen</p><h1>'+esc(state.ownName)+'</h1><p>Wacht tot de quizmaster begint.</p></section>';
   }else if(phase==='BREAK')html=intermission();
   else html=scoreView(tv);
   app.innerHTML=shell(html,tv?'display':'play',(tv?fullScreen():'')+status());
@@ -175,7 +175,7 @@ function renderAudience(tv){
   show.bindTools();window.scrollTo(0,0);
 }
 function render(){
-  const k=[state.phase,state.question?.id,state.ownVote,state.result?.void,state.currentMediaId,
+  const k=[state.phase,state.trialTurn,state.question?.id,state.ownVote,state.result?.void,state.currentMediaId,
     role==='host'&&state.phase==='LOBBY'?state.players.map(p=>p.id).join():'',
     role==='host'&&state.phase==='REVEALED'?state.revision:''].join('|');
   if(k!==renderKey){
@@ -184,7 +184,9 @@ function render(){
   }
   if(role==='display')show.cue();
   const votes=document.querySelector('#votes');if(votes)votes.textContent=state.voteCount+' / '+state.count+(role==='display'?' antwoorden':'');
-  const count=document.querySelector('#count');if(count)count.textContent=state.count+(state.count===1?' deelnemer':' deelnemers');
+  const count=document.querySelector('#count');if(count)count.textContent=state.trial?(state.count-state.botCount)+' aangemeld · 5 fictieve spelers':
+    state.count+(state.count===1?' deelnemer':' deelnemers');
+  document.body.classList.toggle('trial-session',!!state.trial);
   updateConnection();updateTimer();studio.update()
 }
 function updateTimer(){

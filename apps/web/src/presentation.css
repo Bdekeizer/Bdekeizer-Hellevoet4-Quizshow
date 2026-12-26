@@ -135,3 +135,9 @@
   .play.in-game .question{font-size:17px;margin:7px 0}
   .play.in-game .answer{min-height:72px;padding:6px;gap:4px}
 }
+.trial-skip{padding-bottom:12px}
+.trial-skip h3{margin:0 0 10px;font-size:1rem}
+.trial-skip div{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.trial-skip button{padding:9px 5px;min-height:44px;background:#22456b}
+.trial-skip p{line-height:1.45;color:#ccdef4;font-size:.88rem;margin:10px 0}
+.trial-session .lobby-display .metric{font-size:clamp(16px,2.4svh,32px)}

@@ -36,3 +36,14 @@ test('The five-question tour is rehearsal-only and keeps both scheduled stops',(
   assert.equal(step('REVEALED',41).ordinal,50);
   assert.equal(step('REVEALED',50).action,'NEXT');
 });
+test('The trial names real destinations and uses standard server transitions',()=>{
+  const next=(phase,ordinal)=>context.primaryStep({phase,question:{ordinal},trial:true});
+  assert.equal(next('REVEALED',1).label,'Naar vraag 6');
+  assert.equal(next('REVEALED',6).action,'NEXT');
+  assert.equal(next('REVEALED',30).action,'STANDINGS');
+  assert.equal(next('STANDINGS',30).action,'BREAK');
+  assert.equal(next('BREAK',30).label,'Naar vraag 41');
+  assert.equal(next('REVEALED',41).label,'Naar vraag 50');
+  assert.equal(next('REVEALED',50).label,'Toon einduitslag');
+  assert.equal(next('FINISHED',50).label,'Terug naar de test');
+});

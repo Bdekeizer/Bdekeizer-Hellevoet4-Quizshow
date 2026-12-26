@@ -63,3 +63,7 @@ Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Te
 
 ### Repetitie 0.4.0
 Test **Open als speler** op dezelfde laptop als de host. Start de quiz met **Tekstvragen direct openen** aangevinkt, klik een antwoord en controleer de bevestiging. Gebruik Enter op een gefocuste knop bij de volgende vraag. Zet automatisch openen tijdelijk uit en controleer de handmatige fase. Controleer fotoregen en het donkere thema op tv en mobiel.
+
+## Repetitie met iemand buiten de organisatie
+
+Kopieer via Programma een testlink en open die in een ander browserprofiel. Controleer dat de ontvanger zonder inloggen in een eigen test komt. Sluit een telefoon aan, stem en herlaad. Herhaal vraag 6 en stem opnieuw. Kijk of de vorige stem weg is en de eerdere punten van vraag 1 blijven staan. Controleer de tussenstand, de pauze, beide VAR-aflopen en de eindstand. Begin daarna een nieuwe test zonder telefoon en controleer dat het eerste spel en de gewone quiz onaangetast zijn. De testknop is voor een korte generale repetitie. Gebruik voor alle 50 vragen de gewone oefenstand van de quizmaster.

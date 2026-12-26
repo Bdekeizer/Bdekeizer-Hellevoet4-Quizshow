@@ -1,0 +1,58 @@
+/* The invitation uses the same stadium and crest as the quiz. */
+.trial-home.matchnight{
+  background-image:linear-gradient(90deg,#030d1eea,transparent 77%),var(--stadium,none)
+}
+.trial-home .entry{width:min(53vw,740px);padding-block:26px 6svh}
+.trial-home .entry h1{font-size:clamp(54px,8.35vw,138px)}
+.trial-home .entry .subtext{max-width:29em;line-height:1.45;margin:1.15em 0 1.65em}
+.trial-actions{display:flex;flex-wrap:wrap;gap:14px}
+.trial-actions button{min-height:56px;padding-inline:22px;font-size:1.04rem}
+.trial-actions .primary span{margin-left:14px}
+.trial-actions #resumeTrial{background:#0b2344d6;border-color:#94afcc}
+.trial-actions #resumeTrial:hover:enabled{background:#193a65}
+.trial-home .entry .trial-guide{color:#dbe9fe;font-size:1.03rem;line-height:1.7;margin:28px 0 0}
+.trial-guide kbd{background:#142c4e;border:1px solid #6889ae;border-bottom-width:3px;padding:1px 9px;border-radius:6px;color:white;font:inherit;font-weight:650;font-size:.92em}
+.trial-home .entry .trial-privacy{font-size:.91rem;line-height:1.5;color:#b1c7e1;margin:18px 0 0}
+.home-trial{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:12px;padding-top:5px;border-top:1px solid var(--line)}
+.home-trial a{font-size:.95rem;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.home-trial #copyTrial{color:var(--green)}
+@media(max-width:940px){
+  .trial-home .entry{width:60vw}
+  .trial-home .entry .trial-guide{font-size:.95rem}
+  .trial-actions button{font-size:.98rem}
+}
+@media(max-width:700px) and (orientation:portrait){
+  .trial-home.matchnight{
+    background-size:100% 100%,auto 39svh;background-position:center,94% top;
+    background-image:linear-gradient(180deg,#0713269c,transparent 14%,#030e21 38svh),var(--stadium,none)
+  }
+  .trial-home .entry{width:100%;margin:16svh 0 auto;padding:16px 0 0}
+  .trial-home .entry h1{font-size:14.5vw}
+  .trial-home .entry .subtext{margin:12px 0 21px}
+  .trial-actions button{width:100%;padding:10px 6px}
+  .trial-actions button span{margin-left:4px}
+  .trial-home .entry .trial-guide{margin-top:19px;line-height:1.55}
+  .trial-home .entry .trial-privacy{margin-top:12px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .trial-home .entry{padding-block:0;width:68vw}
+  .trial-home .entry h1{font-size:7vw}
+  .trial-home .entry .subtext,.trial-home .entry .trial-guide,.trial-home .entry .trial-privacy{font-size:.87rem;line-height:1.4;margin:10px 0}
+  .trial-actions button{font-size:.85rem;min-height:44px;padding:8px 10px}
+}
+@media(min-width:761px) and (max-height:800px){
+  .studio-home #home-program{padding-top:2svh}
+  .studio-home #home-program h2{margin-bottom:.4em}
+  .studio-home #home-program .home-side{padding-top:14px}
+  .studio-home #home-program #homeJump{margin-top:16px;padding-top:12px}
+}
+@media(max-width:700px) and (max-height:685px) and (orientation:portrait){
+  .trial-home .entry{padding-top:3px;margin-top:14svh}
+  .trial-home .entry .subtext,.trial-home .entry .trial-guide{font-size:.91rem;line-height:1.42;margin:12px 0}
+  .trial-home .entry .trial-privacy{font-size:.82rem;margin-top:10px}
+  .trial-actions button{min-height:48px}
+}
+@media(max-width:360px) {
+  .trial-home .entry .trial-privacy{font-size:.79rem}
+  .trial-home .entry .trial-guide{font-size:.86rem}
+}

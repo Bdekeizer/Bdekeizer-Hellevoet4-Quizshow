@@ -23,6 +23,12 @@ De runtime is JavaScript zonder externe runtime-afhankelijkheden. Gebruik Node 2
 - Houd de private build gescheiden van de demobuild. Herbouw altijd de private versie met de gevalideerde media vóór publicatie. Het uitvoerbestand van de offline-generator bevat oplossingen. Houd het buiten de repository en de Worker.
 - Voer de browserproeven in README.md uit naast de GitHub-controles. Noteer expliciet welke controles met simulaties of fysieke apparaten zijn gedaan.
 
+### Testavond vanaf 0.6.0
+
+- De gast mag de vijf geselecteerde vragen testen met een privékoppeling. Houd uitnodiging, bedieningsrechten per test, spelerscookie en volledige quizmasterrechten gescheiden.
+- Geef de bediening uitsluitend de display-projectie. Controleer proefstatus, kamer en vraagbezoek op de server. Bewaar uitnodigingen buiten Git, logs en browseropslag.
+- Test zowel zelfstandig presenteren met fictieve spelers als stemmen met een eigen telefoon. Controleer de oorspronkelijke quiz na wijzigingen in gedeelde spelregels.
+
 ## 4. Codekwaliteit
 - Mappen op verantwoordelijkheid, components klein, herbruikbaar waar zinvol; scheid view, state, transport, authenticatie en persistering.
 - Geen businesslogica in UI of WebSocket handler; behandel input via validated commands en domeinregels.

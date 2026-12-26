@@ -60,6 +60,10 @@ const studioHome = (() => {
           </form>
           <div class="home-examples"><button data-jump="6">Kijkvraag 6</button><button data-jump="41">VAR 41</button></div>
           <button id="resumePractice" class="home-link" hidden>Hervat oefensessie</button>
+          <div class="home-trial">
+            <a href="/test">Test met spelers</a>
+            <button type="button" class="home-link" id="copyTrial">Kopieer testlink</button>
+          </div>
         </div>
       </div>
     </section>`;
@@ -234,6 +238,16 @@ const studioHome = (() => {
     find('#practice').onclick=busy(()=>studio.create(true));
     find('#practiceShort').onclick=busy(()=>studio.create(true,1,true));
     find('#create').onclick=busy(()=>createLegacy());
+    find('#copyTrial').onclick=busy(async()=>{
+      const {invite}=await api('/api/host/test-invite',{});
+      const url=location.origin+'/test#'+invite;
+      try{
+        await navigator.clipboard.writeText(url);
+        showToast('Testlink gekopieerd. Alleen voor je testers, 30 dagen geldig.');
+      }catch{
+        prompt('Kopieer de privélink voor je testers.',url);
+      }
+    });
     find('#homeJump').onsubmit=busy(()=>studio.create(true,Number(find('#practiceQuestion').value)));
     home.querySelectorAll('[data-jump]').forEach(button=>button.onclick=busy(()=>studio.create(true,Number(button.dataset.jump))));
     const dialog=find('#codeDialog'),error=find('#codeError');

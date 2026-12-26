@@ -1,5 +1,13 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.6.0
+
+De organisator kan vanuit Programma een aparte testkoppeling delen die geen wachtwoord vereist. In een eigen spel doorloopt de tester vijf vragen met fictieve spelers en eventueel een eigen telefoon. De standaardquiz blijft gescheiden van de test.
+
+- Alle 34 unit- en domeintests en acht integratietests slaagden. De integratietests draaiden met de demoversie en de privébuild.
+- De lokale Chromium-proef en de afzonderlijke Cloudflare-proef gebruikten drie onafhankelijke browserprofielen. Geverifieerd zijn het kopiëren van de uitnodiging, openen zonder inloggen, de QR-code, meespelen, de timer, herladen, teruggaan en een nieuwe stem. Ook de tussenstand, de pauze, beide VAR-paren, de einduitslag en een tweede spel zonder telefoon zijn gecontroleerd.
+- De bestaande laptopproef en de herstelproeven zijn opnieuw uitgevoerd. De browserproeven gebruiken gesimuleerde schermen en verkorte videoweergave. Een fysieke repetitie op locatie blijft nodig.
+
 ## Release 0.5.0
 
 De presentatiemodus doorloopt de hele avond in één venster. Een apart tv-venster en de klassieke regie zijn optioneel. De donkere vormgeving, de individuele puntentelling en de besloten inhoud blijven gehandhaafd.

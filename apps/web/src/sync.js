@@ -40,11 +40,12 @@ const roomSync=(()=>{
   function apply(next){
     if(next.code!==room||state&&next.revision<state.revision)return;
     // A snapshot sent before the vote acknowledgement may arrive afterwards.
-    if(role==='play'&&state?.ownVote&&state.question?.id===next.question?.id&&!next.ownVote)
+    if(role==='play'&&state?.ownVote&&state.question?.id===next.question?.id&&state.trialTurn===next.trialTurn&&!next.ownVote)
       next.ownVote=state.ownVote;
     clockOffset=next.serverNow-Date.now();
     state=next;lastSync=Date.now();
-    if(role!=='display')rememberRoom(role==='play'?'player':'host',room);
+    if(role==='play')rememberRoom(state.trial?'trial-player':'player',room);
+    if(role==='host'&&!state.trial)rememberRoom('host',room);
     render();
   }
   function refresh(){
@@ -127,6 +128,7 @@ function updateConnection(){
 function endSession(error){
   if(studio.active){
     studio.stop();
+    if(route[0]==='test'||state?.trial){location.replace('/test');return}
     if(error.status===403){location.replace('/host');return}
   }
   roomSync.stop();show.release();stopBoard();state=null;
