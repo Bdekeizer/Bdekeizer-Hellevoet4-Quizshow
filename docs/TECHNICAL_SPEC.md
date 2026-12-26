@@ -98,3 +98,6 @@ Begin met bestaande domeinkern als voorbeeld; maak formele runtime schemas en te
 
 ## 8. Hosting en betrouwbaarheid
 Gebruik Cloudflare Free met SQLite DO en WebSocket Hibernation; 30 × 50 = maximaal 1.500 reguliere stemmen, overhead voor join/reconnect/commands. Bepaal quota inclusief overig accountverbruik en previewtests. Gebruik geen continue polling. Statische bestanden via Worker assets/Pages; grote media niet in publieke bundle. Cloudflare Pages assetlimiet 25 MiB per bestand, dus centrale videoplayback lokaal of geautoriseerde passende opslag. R2 heeft aparte quota/voorwaarden. Voor productie: test staging op echte Cloudflare-runtime, verify binding/migrations/secrets, rollback vorige deployment + backward-compatible schema, geen deploy tijdens quiz.
+
+### Lobby photo rain
+The QR join page, joined lobby and TV lobby display the 14 event photos as looping, staggered falling photo cards; no interaction is blocked. Reduced-motion mode shows stationary cards. The random live room code grants lobby-only access; unknown, expired and started rooms cannot request photo data. Photos are generated as private thumbnails and never committed. Video files remain local on the presentation computer; the folder picker checks the expected 24 filenames.

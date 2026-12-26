@@ -15,13 +15,15 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  assert.equal((await req('/api/login',{password:'synthetic-test-secret-not-production'},'',{Origin:'https://evil.example'})).status,403);
  const login=await req('/api/login',{password:'synthetic-test-secret-not-production'});assert.equal(login.status,200);assert.ok(login.cookie);
  const create=await req('/api/host/create',{mode:'individual'},login.cookie);assert.equal(create.status,200);const code=create.data.code,base='/api/room/'+code;
+ assert.equal((await req('/api/room/0000000000/intro-photos')).status,404);
+ const photoAccess=await req(base+'/intro-photos');assert.equal(photoAccess.status,200);assert.ok(Array.isArray(photoAccess.data.photos));
  const players=[];for(let i=0;i<30;i++){const j=await req(base+'/join',{name:'Testspeler '+i});assert.equal(j.status,200);players.push(j.cookie)}
  assert.equal((await req(base+'/snapshot?role=host',undefined,players[0])).status,403);
  assert.equal((await req(base+'/qr',undefined,players[0])).status,403);
  const qr=await req(base+'/qr',undefined,login.cookie);assert.equal(qr.status,200);assert.match(qr.data,/^<svg/);
  let s=(await req(base+'/snapshot?role=host',undefined,login.cookie)).data;assert.equal(s.count,30);let n=0;
  const hostCmd=async(type,extra={})=>{const r=await req(base+'/command',{type,commandId:'command'+(++n),expectedPhase:s.phase,questionId:s.question?.id??null,...extra},login.cookie);assert.equal(r.status,200,JSON.stringify(r.data));s=(await req(base+'/snapshot?role=host',undefined,login.cookie)).data};
- await hostCmd('START');await hostCmd('OPEN',{seconds:null});
+ await hostCmd('START');assert.equal((await req(base+'/intro-photos')).status,403);await hostCmd('OPEN',{seconds:null});
  const publicState=await req(base+'/snapshot',undefined,players[0]);assert.equal(publicState.status,200);let v=JSON.stringify(publicState.data);assert.doesNotMatch(v,/"(?:hostAnswer|correct|explanation|tokenHash)":/);
  assert.equal((await req(base+'/command',{type:'CLOSE'},players[0])).status,403);
  assert.equal((await req(base+'/join',{name:'Late'})).status,409);

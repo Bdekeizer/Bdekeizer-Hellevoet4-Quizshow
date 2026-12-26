@@ -2,3 +2,28 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 .accent{color:var(--red)}
+
+/* Lobby-only photo snow: cards loop past the viewport edges, behind the controls. */
+.photo-lobby{position:relative;isolation:isolate}
+.photo-lobby>.top,.photo-lobby>.rule,.photo-lobby>.hero,.photo-lobby>.lobby-display,.photo-lobby>.media-tools,.photo-lobby>#videoSlot{position:relative;z-index:1}
+.photo-lobby>.hero{background:rgba(10,19,37,.88);border:1px solid #576d8a;border-radius:24px;padding:24px 18px;box-shadow:0 12px 70px #080f1f88}
+.photo-lobby .lobby-display>div:first-child{background:#0a1325d9;border-radius:24px;padding:24px}
+.photo-rain{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.photo-rain img{position:absolute;top:-180px;left:var(--x);width:clamp(72px,12vw,155px);height:clamp(88px,15vw,184px);object-fit:cover;border:3px solid #f6f9ff;border-radius:12px;box-shadow:0 7px 22px #0008;opacity:.78;animation:photo-fall var(--t) linear var(--d) infinite;will-change:transform}
+@keyframes photo-fall{0%{transform:translate3d(-12px,-20px,0) rotate(-12deg)}50%{transform:translate3d(20px,calc(50vh + 90px),0) rotate(9deg)}100%{transform:translate3d(-9px,calc(100vh + 230px),0) rotate(-8deg)}}
+.photo-rain img:nth-child(1){--x:0%;--t:12s;--d:-1s}
+.photo-rain img:nth-child(2){--x:37%;--t:14s;--d:-4s}
+.photo-rain img:nth-child(3){--x:74%;--t:16s;--d:-7s}
+.photo-rain img:nth-child(4){--x:26%;--t:18s;--d:-10s}
+.photo-rain img:nth-child(5){--x:63%;--t:20s;--d:-13s}
+.photo-rain img:nth-child(6){--x:15%;--t:22s;--d:-16s}
+.photo-rain img:nth-child(7){--x:52%;--t:24s;--d:-19s}
+.photo-rain img:nth-child(8){--x:4%;--t:12s;--d:-22s}
+.photo-rain img:nth-child(9){--x:41%;--t:14s;--d:-25s}
+.photo-rain img:nth-child(10){--x:78%;--t:16s;--d:-28s}
+.photo-rain img:nth-child(11){--x:30%;--t:18s;--d:-31s}
+.photo-rain img:nth-child(12){--x:67%;--t:20s;--d:-34s}
+.photo-rain img:nth-child(13){--x:19%;--t:22s;--d:-37s}
+.photo-rain img:nth-child(14){--x:56%;--t:24s;--d:-40s}
+@media(max-width:600px){.photo-rain img{width:72px;height:86px}.photo-lobby>.hero{margin:8vh auto 0}.photo-rain{opacity:.9}}
+@media(prefers-reduced-motion:reduce){.photo-rain img{animation:none;top:calc(10% + var(--x)*.8);transform:rotate(-8deg)}}

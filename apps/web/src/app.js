@@ -8,6 +8,19 @@ const route=location.pathname.split('/').filter(Boolean);
 const showToast=(s)=>{toast.textContent=s;toast.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('active'),4200)};
 const errorText={NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',ALREADY_VOTED:'Je antwoord is al geregistreerd.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
 async function api(url,body){const res=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!res.ok){const e=await res.json().catch(()=>({}));throw Error(errorText[e.error]||e.error||'Verbindingsfout')}return res.json()}
+let photoCache=new Map();
+async function photoRain(code){
+  const target=document.querySelector('.app');
+  if(!target||target.querySelector('.photo-rain'))return;
+  try{
+    if(!photoCache.has(code))photoCache.set(code,api('/api/room/'+code+'/intro-photos').catch(e=>{photoCache.delete(code);throw e}));
+    const {photos}=await photoCache.get(code);
+    if(!target.isConnected||!photos.length)return;
+    const layer=document.createElement('div');layer.className='photo-rain';layer.setAttribute('aria-hidden','true');
+    photos.forEach(src=>{const img=document.createElement('img');img.src=src;img.alt='';img.decoding='async';layer.append(img)});
+    target.prepend(layer);target.classList.add('photo-lobby');
+  }catch{/* A missing or started room must not expose the photos. */}
+}
 const brand=()=>'<div class="brand"><div class="crest">H4</div><div>HELLEVOET 4 <div class="small muted">MALMEDY 2027</div></div></div>';
 const shell=(content,cls='',right='')=>'<div class="app '+cls+'"><header class="top">'+brand()+(right||'<span class="badge">8 JANUARI 2027</span>')+'</header><div class="rule"></div>'+content+'</div>';
 const status=()=>'<span id="connection" class="badge '+(connected?'status-online':'')+'">'+(connected?'● Verbonden':'○ Verbinden…')+'</span>';
@@ -22,7 +35,7 @@ async function hostHome(){
   if(saved)document.querySelector('#resume').onclick=()=>startRoom(saved,'host');
   document.querySelector('#openExisting').onclick=()=>{const c=document.querySelector('#resumeCode').value.trim().toUpperCase();if(/^[A-F0-9]{10}$/.test(c))startRoom(c,'host');else showToast('Ongeldige spelcode')}
 }
-function joinPage(code){app.innerHTML=shell('<section class="hero"><p class="eyebrow">Spel '+esc(code)+'</p><h1>Doe mee.</h1><form class="form" id="nameForm"><label for="name">Jouw naam of teamnaam</label><input id="name" maxlength="24" minlength="2" placeholder="Bijv. Team Derde Helft" autocomplete="nickname" required><button class="primary">Naar de lobby</button></form><a href="/">Andere spelcode</a></section>','play');document.querySelector('#nameForm').onsubmit=busy(async()=>{await api('/api/room/'+code+'/join',{name:document.querySelector('#name').value});location.href='/play/'+code})}
+function joinPage(code){app.innerHTML=shell('<section class="hero"><p class="eyebrow">Spel '+esc(code)+'</p><h1>Doe mee.</h1><form class="form" id="nameForm"><label for="name">Jouw naam of teamnaam</label><input id="name" maxlength="24" minlength="2" placeholder="Bijv. Team Derde Helft" autocomplete="nickname" required><button class="primary">Naar de lobby</button></form><a href="/">Andere spelcode</a></section>','play');document.querySelector('#nameForm').onsubmit=busy(async()=>{await api('/api/room/'+code+'/join',{name:document.querySelector('#name').value});location.href='/play/'+code});photoRain(code)}
 async function startRoom(code,r){room=code;role=r;if(r==='host')localStorage.setItem('h4-host-room',code);if(bc)bc.close();bc=new BroadcastChannel('h4-'+code);bc.onmessage=e=>{if(role==='display'){const v=document.querySelector('video');if(e.data==='play')v?.play().catch(()=>showToast('Klik op de video om geluid toe te staan'));if(e.data==='pause')v?.pause();if(e.data==='intro')showIntro()}};state=null;renderKey='';app.innerHTML=shell('<section class="hero"><h1>Verbinden…</h1></section>',r==='play'?'play':'');connect()}
 function connect(){
   if(ws)ws.close();const u=new URL('/api/room/'+room+'/ws',location.origin);u.protocol=location.protocol==='https:'?'wss:':'ws:';u.searchParams.set('role',role==='play'?'player':role);
@@ -53,7 +66,9 @@ function renderHost(){
   document.querySelector('#playMedia').onclick=()=>bc.postMessage('play');document.querySelector('#pauseMedia').onclick=()=>bc.postMessage('pause');document.querySelector('#playIntro').onclick=()=>bc.postMessage('intro');
 }
 async function sendCommand(type,extra={}){await api('/api/room/'+room+'/command',{type,commandId:crypto.randomUUID(),expectedPhase:state.phase,questionId:state.question?.id??null,seconds:seconds||null,...extra})}
-function displayTools(){return '<div class="media-tools"><label>Lokaal mediabestand kiezen (video1.mp4, 41a.mp4, 41b.mp4, intro.mp4, enz.) <input id="mediaInput" type="file" accept="video/*" multiple></label> <button id="full">Fullscreen</button><span id="fileList"></span></div>'}
+const expectedMedia=['intro.mp4','video1.mp4','video2.mp4','video3.mp4',...Array.from({length:10},(_,i)=>[String(i+41)+'a.mp4',String(i+41)+'b.mp4']).flat()];
+function mediaStatus(){return expectedMedia.filter(f=>mediaFiles.has(f)).length+' / '+expectedMedia.length+' media gereed'}
+function displayTools(){return '<div class="media-tools"><label>Kies uitgepakte mediamap <input id="mediaFolder" type="file" webkitdirectory multiple></label> <label>of losse video’s <input id="mediaInput" type="file" accept="video/*" multiple></label> <button id="full">Fullscreen</button><span id="fileList"></span></div>'}
 function videoMarkup(){const file=state.phase==='REVEALED'?state.question?.media?.after:state.question?.media?.before;return file?'<div class="video-label">Fragment: '+esc(file)+'</div><div id="videoSlot"></div>':''}
 function renderDisplay(){
  let html='';
@@ -62,7 +77,10 @@ function renderDisplay(){
  else if(state.phase==='BREAK')html='<section class="hero"><p class="eyebrow">EVEN PAUZE</p><h1>Bierpauze.</h1><p class="muted">De quizmaster gaat zo verder.</p></section>';
  else html=questionHeader()+'<div class="question">'+esc(state.question.prompt)+'</div>'+videoMarkup()+options()+answerInfo()+'<div class="statusline"><p class="muted" id="votes">'+state.voteCount+' / '+state.count+' antwoorden</p><span class="badge">'+esc(phases[state.phase])+'</span></div>';
  app.innerHTML=shell(html+displayTools(),'display',status());
- document.querySelector('#mediaInput').onchange=e=>{for(const file of e.target.files)mediaFiles.set(file.name.toLowerCase(),file);attachVideo();document.querySelector('#fileList').textContent=' '+mediaFiles.size+' geladen'};
+ const load=e=>{for(const file of e.target.files)if(expectedMedia.includes(file.name.toLowerCase()))mediaFiles.set(file.name.toLowerCase(),file);attachVideo();document.querySelector('#fileList').textContent=mediaStatus();};
+ document.querySelector('#mediaInput').onchange=load;document.querySelector('#mediaFolder').onchange=load;
+ document.querySelector('#fileList').textContent=mediaStatus();
+ if(state.phase==='LOBBY')photoRain(room);
  document.querySelector('#full').onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>showToast('Fullscreen niet beschikbaar'));
  attachVideo()
 }
@@ -83,6 +101,7 @@ function renderPlayer(){
  else if(state.phase==='BREAK')html='<section class="hero"><h1>Pauze.</h1><p class="muted">Je score: '+state.ownScore+'</p></section>';
  else html=questionHeader()+'<div class="question">'+esc(state.question.prompt)+'</div>'+options(true)+(state.ownVote?'<p class="answer-info">✓ Antwoord '+esc(state.ownVote)+' ontvangen.</p>':state.phase==='OPEN'?'<p class="muted">Kies één antwoord.</p>':'<p class="muted">Wacht op de quizmaster.</p>')+answerInfo()+'<p class="muted">Jouw score: '+state.ownScore+' punten</p>';
  app.innerHTML=shell(html,'play',status());
+ if(state.phase==='LOBBY')photoRain(room);
  document.querySelectorAll('[data-option]').forEach(el=>el.onclick=busy(async()=>{if(state.phase!=='OPEN'||state.ownVote)return;const optionId=el.dataset.option;document.querySelectorAll('[data-option]').forEach(b=>b.disabled=true);try{await api('/api/room/'+room+'/vote',{questionId:state.question.id,optionId,commandId:crypto.randomUUID()});showToast('Antwoord ontvangen')}catch(e){if(state.phase==='OPEN'&&!state.ownVote)document.querySelectorAll('[data-option]').forEach(b=>b.disabled=false);throw e}}))
 }
 function render(){

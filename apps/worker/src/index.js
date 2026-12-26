@@ -1,6 +1,7 @@
 import {QuizRoom} from './room.js';
 import {randomHex,hash,equal,hostToken,validHost,cookie,setCookie,sameOrigin,jsonBody} from './security.js';
 import {qrSvg} from '../../../vendor/qr.js';
+import {PHOTOS} from './private-photos.js';
 import {ASSETS} from './ui-assets.js';
 export {QuizRoom};
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...extra}});
@@ -27,6 +28,13 @@ export default {async fetch(req,env){
       if(!host)return json({error:'NOT_AUTHORIZED'},403);
       const b=await jsonBody(req);const code=randomHex(5).toUpperCase();
       return env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},body:JSON.stringify({code,mode:b.mode})})
+    }
+    const photos=/^\/api\/room\/([A-F0-9]{10})\/intro-photos$/.exec(path);
+    if(photos){
+      if(req.method!=='GET')return json({error:'METHOD_NOT_ALLOWED'},405);
+      const access=await env.ROOM.get(env.ROOM.idFromName(photos[1])).fetch('https://internal/intro-access');
+      if(!access.ok)return access;
+      return json({photos:PHOTOS},200,security)
     }
     const match=/^\/api\/room\/([A-F0-9]{10})\/(join|snapshot|ws|vote|command|results|qr)$/.exec(path);
     if(match){
