@@ -32,12 +32,15 @@
 - [ ] Netwerk uit/aan; fallback met lokale presentatie en papieren antwoorden.
 - [ ] Check HDMI/adapter, TV full screen, geluid, stroom, opladers, wifi, mobiele hotspot, reserve laptop.
 - [ ] Test live URL op mobiel netwerk; bewaar QR-afdruk en handmatige URL/code.
-- [ ] Exporteer oefensessie, maak nieuwe liveroom (geen testdata). Geen automatische reset.
+- [ ] Controleer de CSV van een apart testspel met deelnemers. Maak een nieuwe sessie voor de avond.
 - [ ] Productie GO door opdrachtgever. Bevries releases.
 
-## 4. Quizavond
-opdrachtgever: techniek en hostdashboard; quizmaster 2: vragen en tempo; quizmaster 3: publiek, checks en score-overgang (rolverdeling voorstel).
-Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoon, verwijder testparticipant, laat deelnemers aansluiten, bevestig aantal, lock lobby. Speel intro, start ronde. Tekstvragen openen standaard direct; schakel dit desgewenst uit. Bij video’s opent de quizmaster de antwoordfase pas na het bekijken. Sluit en onthul daarna. Laat host tempo bepalen. Gebruik de goedgekeurde 112 minutenplanning in het Google-document. Exporteer scores na elke ronde. Na finale export (host-only), toon podium en tiebreak indien nodig.
+## 4. Studio en quizavond
+
+1. Open op de presentatielaptop de privébuild en controleer de automatische tests uit README.md. Controleer het tijdstip van de eerste vraag en de pauze, het aantal stemmen, de laatste VAR-afloop en de eindstand. De standaardroute telt 114 hoofdacties vanaf de intro. Test na een herhaling dat een vorig videosignaal geen effect heeft.
+2. Repeteer op locatie met laptop, HDMI en tv in duplicatiestand. Zet meldingen en sluimerstand uit. Controleer 60/60 bestanden, testtoon, de echte intro met geluid, oefenvragen 1, 6, 30, 41 en 50 en de leesbaarheid vanaf de achterste stoel. Controleer QR vanaf een iPhone en Android, streef naar minder dan 30 seconden van scan tot lobby. Wissel van portret naar landschap en test kort vergrendelen.
+3. Gebruik een nieuwe sessie voor de avond. Kies Start quizavond, toon de QR-code en laat de aanwezigen aansluiten. Eén quizmaster bedient spatie, een tweede leest voor en de derde controleert het aantal stemmen en de stand. Start de intro en daarna vraag 1. De laatste stem of de deadline sluit de vraag. Spatie onthult. VAR vraagt een extra druk voor de afloop. Exporteer na vraag 10, 30, 40 en 50. Vraag 30 gaat via de tussenstand naar de pauze.
+4. Oefen het noodpakket zonder internet. Controleer dat de presentatie de juiste vraag opent met het nummer en Enter. Print één blanco antwoordblad per speler.
 
 ## 5. Noodprocedure
 1. Bij enkele disconnects: laat spelers reconnecten met dezelfde nickname/sessie, geen nieuwe participant. Pauzeer timer.
@@ -50,11 +53,13 @@ Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoo
 ## Mediaversie 2
 Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Test een mobiele deelnemer in staande en liggende weergave. Bij 6–8 zien deelnemers eerst het fragment en pas na het openen de observatievraag. Bij 41–50 volgt na sluiten een afzonderlijke knop om de afloop te spelen. Het juiste antwoord blijft verborgen tot de quizmaster het onthult. Controleer bij gebruik van de lokale reserve de teller 25/25 en test een korte netwerkonderbreking tijdens het stemmen.
 
-## Repetitie 0.3.0
+## Eerdere versies met aparte regie
+
+### Repetitie 0.3.0
 1. Open op een telefoon de quizmasterpagina en koppel met **Andere tv koppelen** een afzonderlijke laptop. Controleer de QR-code en gebruik **Start intro met geluid** als de browser daarom vraagt.
 2. Scan als deelnemer. Vergrendel tijdens de quiz kort het scherm en open daarna de quiz opnieuw in dezelfde browser. Controleer naam, keuze en punten. Controleer bij een toestel zonder WebSocket of de melding **Via reserveverbinding** verschijnt en stemmen werkt.
 3. Controleer de uitslag van een juiste, foute en onbeantwoorde vraag. Bekijk de paginawisseling in het klassement, controleer gelijke plaatsen en gebruik de knoppen op de tv.
 4. De lokale test `tests/reliability_browser.py` gebruikt aparte browsercontexten voor de rollen. Test voor de avond daarnaast op fysieke telefoons, op het netwerk ter plaatse en met de echte geluidsinstallatie.
 
-## Repetitie 0.4.0
+### Repetitie 0.4.0
 Test **Open als speler** op dezelfde laptop als de host. Start de quiz met **Tekstvragen direct openen** aangevinkt, klik een antwoord en controleer de bevestiging. Gebruik Enter op een gefocuste knop bij de volgende vraag. Zet automatisch openen tijdelijk uit en controleer de handmatige fase. Controleer fotoregen en het donkere thema op tv en mobiel.

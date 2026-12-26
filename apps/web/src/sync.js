@@ -125,6 +125,10 @@ function updateConnection(){
   el.title=connected?'Live verbonden':'Tik om opnieuw te verbinden';
 }
 function endSession(error){
+  if(studio.active){
+    studio.stop();
+    if(error.status===403){location.replace('/host');return}
+  }
   roomSync.stop();show.release();stopBoard();state=null;
   document.querySelector('#pairDialog')?.remove();
   const type=role==='play'?'player':role;

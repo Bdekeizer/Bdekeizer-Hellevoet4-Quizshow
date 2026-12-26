@@ -1,5 +1,21 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.5.0
+
+De presentatiemodus doorloopt de hele avond in één venster. Een apart tv-venster en de klassieke regie zijn optioneel. De donkere vormgeving, de individuele puntentelling en de besloten inhoud blijven gehandhaafd.
+
+### Vrijgaveproef
+
+- De syntaxiscontrole en alle 30 unit- en domeintests slaagden. Alle zeven integratietests slaagden met de demo en met de privébuild. De lokale SQLite-adapter verwerkte twee identieke proeven met 30 spelers en 50 vragen, 1.500 stemmen per proef, gelijke eindstanden en dezelfde CSV.
+- De lokale Chromium-proef met een gesimuleerde telefoon doorliep in één venster 114 hoofdacties van intro tot eindstand. De 23 vraagfragmenten werden gestart en doorgespoeld tot kort voor het echte einde. De pauze, het herladen van beide schermen en de aparte oefenroute bleven werken. Tijdens stemmen bleef de oplossing afgeschermd.
+- Gecontroleerd in de browser bij 1280 × 720, 1366 × 768 en 1920 × 1080. Ook de bestaande regressies voor laptop, mobiele bediening en verbindingsherstel slaagden. De extra hersteltest omvat een geblokkeerde intro, een tweede venster, een herhaalde opdracht en lokale VAR na uitval van beide online resoluties.
+- Een aparte Cloudflare Worker met eigen spelkamers en eigen testwachtwoord gebruikte dezelfde 60 afgeschermde mediabestanden. De browserproef las de QR-code uit een schermopname en controleerde deelnemen, intro, timerpauze, herladen, stem, opnieuw deelnemen, onthulling, score en CSV. Het korte oefenspel bereikte via vraag 1, 6, 30, 41 en 50 de eindstand. Het eerste spel behield de oorspronkelijke stem.
+- De offline presentatie is zonder netwerk in Chromium doorlopen op 720p en 1080p. Het lege antwoordblad past op één A4. De presentatie bevat de oplossingen en blijft privé.
+- Open voor de repetitie op locatie zijn HDMI, tv-geluid, zichtafstand, telefooncamera’s, fysieke iOS- en Android-apparaten en het lokale netwerk. Gesimuleerde toestellen zijn geen meting van de locatie. De automatische controles meten geen geluidskwaliteit. De standaard CI-controle voor JavaScript is een syntaxiscontrole.
+
+## Release 0.4.2
+Het donkere stadionthema is hersteld met behoud van de fotolobby en de individuele bediening.
+
 ## Release 0.4.1
 Deelnemers vullen uitsluitend hun naam in. Nieuwe sessies worden individueel aangemaakt. 24 unit- en vijf integratietests en de laptopregressie zijn lokaal geslaagd.
 

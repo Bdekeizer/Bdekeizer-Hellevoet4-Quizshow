@@ -1,5 +1,11 @@
 # Implementatieplan — Hellevoet 4 Quizshow Malmedy 2027
 
+## Actuele uitvoering 0.5.0
+
+Het goedgekeurde vervolgplan van 26 december 2026 kiest voor één presentatievenster op een gedupliceerd scherm. Individuele spelers scannen de QR-code. De vijf onderdelen zijn projectie zonder oplossingen, één hoofdactie, mediacontrole en VAR, geïsoleerd oefenen met hervatten en een integrale vrijgaveproef met offline reserve. Het bedieningsdraaiboek staat in [README.md](README.md), het testbewijs in [de implementatiestatus](docs/IMPLEMENTATION_STATUS.md) en de locatieproef in [het testdraaiboek](docs/TEST_RUNBOOK.md).
+
+## Oorspronkelijk voorstel
+
 Versie 1.0, 26 december 2026. Doel: werkende en geteste show uiterlijk 7 januari 2027. Uitvoering door ontwikkelagent met opdrachtgever als product owner. Dit is een plan, geen claim dat de app is voltooid.
 
 ## 1. Productvisie

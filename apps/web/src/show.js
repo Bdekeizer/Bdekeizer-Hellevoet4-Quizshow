@@ -8,6 +8,8 @@ const show = (() => {
   let previousCue=null, current=null, reserveText='Online afspelen', importId=0;
   const url = file => '/api/room/'+room+'/media/'+file;
   const clipVariant = name => role==='play' && /^\d\d[ab]/.test(name) ? 's-'+name : name;
+  // A failed smaller online fallback must retry the full-size reserve first.
+  const originalClip = name => name.replace(/^s-(?=\d\d[ab]\.mp4$)/,'');
   const groupPhotos=[0,13,1,7,0,13,1,0];
   const photo = (n,cls='') => '<img class="team-photo '+cls+'" alt="Hellevoet 4" src="'+url('team'+n+'.webp')+'">';
   function still(n,after=false){
@@ -34,10 +36,11 @@ const show = (() => {
       local.clear();for(const [name,file] of verified)local.set(name,file);
       reserveText=local.size+' / '+count+' lokaal gecontroleerd'+(local.size<count?' · overige online':'');
       if(element('fileList'))element('fileList').textContent=reserveText;
-      if(current?.failed)mount(current.name,true);
+      if(current?.failed)mount(originalClip(current.name),true);
     }catch{showToast('Lokale controle mislukt. De online versie blijft beschikbaar.')}
   }
   function report(message){
+    if(role==='display'&&state?.studio)studio.mediaEvent({label:message,stamp:studio.stamp()});
     if(element('mediaStatus'))element('mediaStatus').textContent=message;
     if(role==='display')bc?.postMessage({type:'status',label:message,id:state.question?.id,phase:state.phase});
   }
@@ -51,7 +54,7 @@ const show = (() => {
   async function play(restart=false){
     const item=current;
     if(!item)return;
-    if(item.failed)return mount(item.name,true);
+    if(item.failed)return mount(originalClip(item.name),true);
     const v=item.video;
     if(restart||v.ended)v.currentTime=0;
     try{await v.play()}catch(e){
@@ -75,7 +78,7 @@ const show = (() => {
     v.loop=name==='kamp.mp4'&&!reduceMotion();
     v.setAttribute('aria-label',name==='intro.mp4'?'Don en Ad':name==='kamp.mp4'?'Kampfilm':name.endsWith('b.mp4')?'VAR-afloop':name.endsWith('a.mp4')?'VAR-aanloop':'Kijkfragment');
     const file=!preferOnline&&local.get(name);
-    const item=current={stage,video:v,name,objectURL:file?URL.createObjectURL(file):null,failed:false};
+    const item=current={stage,video:v,name,stamp:studio.stamp(),objectURL:file?URL.createObjectURL(file):null,failed:false};
     const footer=document.createElement('div');footer.className='video-actions';
     footer.innerHTML='<span id="mediaStatus" role="status">Laden…</span><button type="button" class="mini" id="replay">Opnieuw</button>';
     const unlock=document.createElement('button');
@@ -84,14 +87,16 @@ const show = (() => {
     unlock.onclick=()=>{v.muted=false;play()};
     item.unlock=unlock;
     stage.replaceChildren(v,footer,unlock);
-    element('replay').onclick=()=>play(true);
+    element('replay').onclick=()=>studio.active?studio.replay():play(true);
     function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
     on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar · '+Math.ceil(v.duration)+' sec')});
     on('playing',()=>{unlock.hidden=true;report('Speelt af')});
     on('waiting',()=>report('Beeld laden…'));
-    on('pause',()=>{if(!v.ended)report('Gepauzeerd')});
+    on('pause',()=>{if(!v.ended&&!item.failed)report('Gepauzeerd')});
     on('ended',()=>{
       report('Fragment afgelopen');
+      if(role==='display'&&state?.studio)
+        studio.mediaEvent({ended:true,kind:name==='intro.mp4'?'intro':'clip',stamp:item.stamp});
       if(name==='intro.mp4')closeIntro();
     });
     on('error',()=>{
@@ -101,13 +106,15 @@ const show = (() => {
       element('replay').textContent='Opnieuw laden';
     });
     v.src=item.objectURL||url(clipVariant(name));
-    if(autoplay)play();
+    if(autoplay&&!studio.extended())play();
   }
   function closeIntro(){
     release();
     if(element('introLayer'))element('introLayer').hidden=true;
   }
   function cue(){
+    if(state.studio&&state.introDone&&element('introLayer')&&!element('introLayer').hidden)closeIntro();
+    if(studio.extended())return;
     const event=state.cue;
     if(!event||event.id===previousCue||role!=='display')return;
     previousCue=event.id;
@@ -118,7 +125,7 @@ const show = (() => {
     }
     if(event.action==='stop'&&state.phase==='LOBBY')closeIntro();
     if(event.action==='play')play();
-    if(event.action==='replay')play(true);
+    if(event.action==='replay'){if(current)current.stamp=studio.stamp();play(true)}
     if(event.action==='pause')current?.video.pause();
   }
   function tools(){
@@ -141,5 +148,5 @@ const show = (() => {
       button('play','Afspelen','id="playMedia"')+button('pause','Pauzeer video','id="pauseMedia"')+
       (!lobby?button('replay','Opnieuw'):'')+'</div><small id="tvStatus" aria-live="polite"></small></div>';
   }
-  return {mount,release,cue,photo,still,tools,bindTools,controls,reduceMotion};
+  return {mount,release,cue,photo,still,tools,bindTools,controls,reduceMotion,play,closeIntro,loadReserve};
 })();

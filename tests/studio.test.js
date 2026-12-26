@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demoBank} from '../scripts/demo-bank.mjs';
+import {createRoom,join,command,castVote,tick,snapshot} from '../packages/game/engine.js';
+import {mayRead} from '../apps/worker/src/media.js';
+
+const bank=structuredClone(demoBank);
+bank.questions[5].media={before:'video1.mp4'};
+for(let n=41;n<=50;n++)bank.questions[n-1].media={before:n+'a.mp4',after:n+'b.mp4'};
+const room=(practice=false)=>createRoom('0000000000',bank,'individual',0,{studio:true,practice});
+const screen=s=>snapshot(s,'display',null,100);
+let sequence=0;
+function send(s,type,extra={}){
+  return command(s,{type,commandId:String(++sequence),expectedPhase:s.phase,
+    questionId:bank.questions[s.index]?.id??null,seconds:30,autoOpen:true,...extra},100);
+}
+
+test('live Studio uses a safe projection and closes atomically after the last vote',()=>{
+  const s=room();
+  assert.throws(()=>send(s,'START'),/NO_PLAYERS/);
+  assert.throws(()=>send(s,'JUMP',{ordinal:2}),/PRACTICE_ONLY/);
+  send(s,'CUE',{action:'intro'});
+  const firstIntro=screen(s).currentMediaId;
+  send(s,'CUE',{action:'intro'});
+  assert.throws(()=>send(s,'INTRO_DONE',{currentMediaId:firstIntro}),/STALE_MEDIA/);
+  send(s,'INTRO_DONE',{currentMediaId:screen(s).currentMediaId});
+  assert.equal(screen(s).introDone,true);
+  join(s,'First','1','private-token');join(s,'Second','2','another-token');
+  send(s,'START');
+  assert.throws(()=>send(s,'INTRO_DONE'),/WRONG_PHASE/);
+  const a={questionId:'q01',commandId:'first',optionId:'B'};
+  const b={questionId:'q01',commandId:'second',optionId:'A'};
+  castVote(s,'1',a,120);castVote(s,'1',a,121);
+  assert.equal(s.phase,'OPEN');
+  send(s,'PAUSE');assert.throws(()=>castVote(s,'2',b,122),/WRONG_PHASE/);
+  send(s,'RESUME');
+  castVote(s,'2',b,125);castVote(s,'2',b,126);
+  assert.equal(s.phase,'CLOSED');assert.equal(s.deadline,null);
+  assert.equal(tick(s,100000),false);
+  assert.equal(screen(s).voteCount,2);
+  assert.doesNotMatch(JSON.stringify(screen(s)),/"(?:hostAnswer|correct|explanation|result|tokenHash|players)"/);
+  assert.equal(snapshot(s,'player','1',150).ownScore,0);
+  assert.equal(snapshot(s,'player','1',150).currentMediaId,undefined);
+  send(s,'REVEAL');assert.equal(snapshot(s,'player','1',160).ownScore,100);
+  send(s,'BREAK');assert.equal(screen(s).breakStartedAt,100);
+  send(s,'NEXT');assert.equal(screen(s).breakStartedAt,null);
+  assert.throws(()=>castVote(s,'1',{...a,questionId:'q02'},30100),/WRONG_PHASE/);
+  assert.equal(s.phase,'CLOSED');
+});
+
+test('practice is isolated and can jump to all 50 questions without retaining reveals',()=>{
+  assert.throws(()=>createRoom('0',bank,'individual',0,{practice:true}),/INVALID_MODE/);
+  assert.throws(()=>createRoom('0',bank,'team',0,{studio:true}),/INVALID_MODE/);
+  const s=room(true);
+  assert.throws(()=>join(s,'Player','x','token'),/ROOM_LOCKED/);
+  assert.equal(screen(s).practice,true);
+  send(s,'START');
+  assert.equal(s.phase,'OPEN');
+  send(s,'CLOSE');send(s,'REVEAL');
+  assert.equal(screen(s).result.correct,'B');
+  for(const ordinal of [0,51,2.4,'1',null])assert.throws(()=>send(s,'JUMP',{ordinal}),/INVALID_QUESTION/);
+  assert.throws(()=>send(s,'JUMP',{ordinal:1,seconds:1}),/INVALID_TIMER/);
+  assert.equal(screen(s).result.correct,'B');
+  for(let ordinal=1;ordinal<=50;ordinal++){
+    send(s,'JUMP',{ordinal});
+    const v=screen(s);
+    assert.equal(v.question.ordinal,ordinal);
+    assert.equal(v.phase,bank.questions[ordinal-1].media?'MEDIA':'OPEN');
+    assert.equal(v.result,undefined);
+    assert.equal(v.hostAnswer,undefined);
+    assert.equal(v.voteCount,0);
+    assert.deepEqual(s.revealed,[]);
+  }
+});
+
+test('Studio viewing is bound to the exact playback, even on repeat and reconnect',()=>{
+  const s=room(true);
+  send(s,'JUMP',{ordinal:6});
+  assert.equal(screen(s).question.options.length,0);
+  const old=screen(s).currentMediaId;
+  assert.ok(old);
+  send(s,'JUMP',{ordinal:6});
+  assert.notEqual(screen(s).currentMediaId,old);
+  assert.throws(()=>send(s,'OPEN',{currentMediaId:old}),/STALE_MEDIA/);
+  assert.throws(()=>send(s,'OPEN'),/STALE_MEDIA/);
+  send(s,'OPEN',{currentMediaId:screen(s).currentMediaId});
+  assert.equal(screen(s).currentMediaId,null);
+  assert.equal(screen(s).question.options.length,4);
+  send(s,'JUMP',{ordinal:41});
+  const first=screen(s).currentMediaId;
+  send(s,'CUE',{action:'replay'});
+  assert.notEqual(screen(s).currentMediaId,first);
+  send(s,'OPEN',{currentMediaId:screen(s).currentMediaId});
+  send(s,'CLOSE');
+  assert.equal(mayRead(s,'display','41b.mp4'),false);
+  assert.throws(()=>send(s,'REVEAL'),/OUTCOME_REQUIRED/);
+  send(s,'OUTCOME');
+  assert.equal(mayRead(s,'display','41b.mp4'),true);
+  const id=screen(s).outcomeId;
+  assert.ok(id);assert.equal(screen(s).currentMediaId,id);
+  assert.throws(()=>send(s,'REVEAL'),/OUTCOME_NOT_PLAYED/);
+  assert.throws(()=>send(s,'OUTCOME_PLAYED'),/STALE_MEDIA/);
+  send(s,'OUTCOME_PLAYED',{outcomeId:id});
+  assert.equal(screen(s).result,undefined);
+  send(s,'CUE',{action:'replay'});
+  assert.throws(()=>send(s,'OUTCOME_PLAYED',{outcomeId:id}),/STALE_MEDIA/);
+  assert.throws(()=>send(s,'REVEAL'),/OUTCOME_NOT_PLAYED/);
+  send(s,'OUTCOME_PLAYED',{outcomeId:screen(s).outcomeId});
+  const restored=JSON.parse(JSON.stringify(s));
+  assert.equal(screen(restored).outcomePlayed,true);
+  send(restored,'REVEAL');
+  assert.equal(screen(restored).result.correct,'B');
+  send(restored,'JUMP',{ordinal:41});
+  assert.equal(screen(restored).result,undefined);
+  assert.equal(mayRead(restored,'display','41b.mp4'),false);
+});

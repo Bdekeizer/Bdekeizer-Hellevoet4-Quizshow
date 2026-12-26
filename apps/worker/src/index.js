@@ -1,6 +1,6 @@
 import {mediaResponse} from './media.js';
 import {LOCAL} from './private-manifest.js';
-import {QuizRoom} from './room.js';
+import {QuizRoom,studioProgram} from './room.js';
 import {randomHex,hash,equal,hostToken,validHost,displayCookie,displayExpiry,cookie,setCookie,sameOrigin,jsonBody} from './security.js';
 import {qrSvg} from '../../../vendor/qr.js';
 import {PHOTOS} from './private-photos.js';
@@ -12,9 +12,31 @@ const wrongMethod=()=>json({error:'METHOD_NOT_ALLOWED'},405);
 const security={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' wss:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
 
 const postOnly=new Set(['join','vote','command','pair','claim']);
-const hostOnly=new Set(['command','results','pair']);
+const hostOnly=new Set(['command','results','pair','roster']);
 const screenOnly=new Set(['qr','media-manifest']);
-const roomPattern=/^\/api\/room\/([A-F0-9]{10})\/(join|snapshot|ws|vote|command|results|qr|pair|claim|media-manifest|intro-photos|media\/([a-z0-9-]+\.(?:mp4|webp)))$/;
+const roomPattern=/^\/api\/room\/([A-F0-9]{10})\/(join|snapshot|ws|vote|command|results|roster|qr|pair|claim|media-manifest|intro-photos|media\/([a-z0-9-]+\.(?:mp4|webp)))$/;
+
+// Inspect key names only. Playback and content checks stay in the actual player.
+const clips=Array.from({length:10},(_,i)=>[i+41+'a.mp4',i+41+'b.mp4']).flat();
+const expectedFiles=['intro.mp4','kamp.mp4','video1.mp4','video2.mp4','video3.mp4',
+  ...clips,...clips.map(file=>'s-'+file),...Array.from({length:15},(_,i)=>'team'+i+'.webp')];
+async function mediaInventory(media){
+  const expected=expectedFiles.length,prefix='v2/';
+  const pending=new Set(expectedFiles);
+  let cursor;
+  try{
+    do{
+      const page=await media.list(cursor?{prefix,cursor}:{prefix});
+      for(const {name} of page.keys)if(name.startsWith(prefix))pending.delete(name.slice(prefix.length));
+      if(page.list_complete||!pending.size)break;
+      if(!page.cursor||page.cursor===cursor)throw Error('Incomplete inventory');
+      cursor=page.cursor;
+    }while(cursor);
+    return {available:true,expected,found:expected-pending.size,missing:[...pending]};
+  }catch{
+    return {available:false,expected,found:null,missing:[]};
+  }
+}
 
 async function roomRequest(req,env,u,match,hostUntil){
   const [,code,route,name]=match;
@@ -23,7 +45,8 @@ async function roomRequest(req,env,u,match,hostUntil){
   if(post?req.method!=='POST':req.method!=='GET'&&!(name&&req.method==='HEAD'))return wrongMethod();
   const stub=env.ROOM.get(env.ROOM.idFromName(code));
   if(action==='intro-photos'){
-    const access=await stub.fetch('https://internal/intro-access');
+    const expiresAt=hostUntil||await displayExpiry(req,code,env.HOST_KEY,Date.now());
+    const access=await stub.fetch('https://internal/intro-access',{headers:{'x-expires-at':String(expiresAt)}});
     return access.ok?json({photos:PHOTOS},200,security):access
   }
 
@@ -84,7 +107,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.4.2'});
+    if(path==='/api/health')return json({ok:true,version:'0.5.0'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){
@@ -101,7 +124,12 @@ export default {async fetch(req,env){
     if(path==='/api/host/create'&&isPost){
       if(!host)return unauthorized();
       const b=await jsonBody(req);const code=randomHex(5).toUpperCase();
-      return env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},body:JSON.stringify({code,mode:b.mode})})
+      return env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},body:JSON.stringify({code,mode:b.mode,studio:b.studio,practice:b.practice})})
+    }
+    if(path==='/api/host/preflight'||path==='/api/host/program'){
+      if(!host)return unauthorized();
+      if(req.method!=='GET')return wrongMethod();
+      return json(path==='/api/host/program'?studioProgram():await mediaInventory(env.MEDIA));
     }
     if(path==='/api/host/media'){
       if(!host)return unauthorized();

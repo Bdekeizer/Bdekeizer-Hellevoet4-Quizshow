@@ -18,3 +18,9 @@ Nieuwe sessies starten individueel, zonder teamkeuze in het dashboard. Het deeln
 
 ## Donkere vormgeving 0.4.2
 Op verzoek is de oorspronkelijke donkere stijl teruggezet. Stemstatus, automatische tekstvragen, grotere foto’s en individuele aanmelding blijven behouden.
+
+## Studio 0.5.0
+
+Schermduplicatie is de standaard. Eén bediening gebruikt uitsluitend de tv-gegevens. De server houdt het goede antwoord achter tot de onthulling en controleert afzonderlijk de rechten voor elke opdracht. De laatste geldige stem sluit de vraag binnen dezelfde opslagbewerking. De quizmaster behoudt de regie over onthullingen en pauzes.
+
+Het actieve scherm meldt het video-einde met een unieke afspeelbeurt. Bij uitval van beide VAR-versies zoekt de lokale reserve altijd naar het oorspronkelijke bestand. Oefenen is een aparte ruimte zonder spelers. Het offline noodpakket bevat privégegevens en wordt alleen buiten het project gegenereerd. Het gebruikt een papieren scoreformulier.

@@ -8,22 +8,16 @@ function bindLogout(){
 async function hostHome(){
   const session=await api('/api/host/session');
   if(!session.authenticated)return login();
-  const saved=savedRoom('host');
-  try{autoOpen=localStorage.getItem('h4-auto-open')!=='false'}catch{}
-  app.innerHTML=shell('<section class="hero"><p class="eyebrow">Quizmaster</p><h1>Spel starten</h1>'+
-    '<div class="form"><button class="primary" id="create">Nieuwe sessie aanmaken</button>'+
-    (saved?'<button id="resume">Hervat spel '+saved+'</button>':'')+
-    '<label for="resumeCode">Of bestaande spelcode</label><input id="resumeCode" maxlength="10" placeholder="Spelcode">'+
-    '<button id="openExisting">Open bestaande sessie</button></div><p class="muted small">Elk nieuw spel heeft een eigen QR-code en scores.</p></section>','',logoutButton);
-  bindLogout();
-  document.querySelector('#create').onclick=busy(async()=>{
-    const r=await api('/api/host/create',{mode:'individual'});startRoom(r.code,'host');
-  });
-  if(saved)document.querySelector('#resume').onclick=()=>startRoom(saved,'host');
-  document.querySelector('#openExisting').onclick=()=>{
-    const c=document.querySelector('#resumeCode').value.trim().toUpperCase();
-    if(/^[A-F0-9]{10}$/.test(c))startRoom(c,'host');else showToast('Ongeldige spelcode');
-  };
+  const code=new URLSearchParams(location.search).get('present');
+  if(code&&/^[A-F0-9]{10}$/.test(code)){
+    try{return await studio.enter(code)}
+    catch(e){history.replaceState(null,'','/host');showToast(e.message)}
+  }
+  return studioHome();
+}
+async function createLegacy(){
+  const r=await api('/api/host/create',{mode:'individual'});
+  startRoom(r.code,'host');
 }
 async function pairScreen(){
   const {token,expiresAt}=await api('/api/room/'+room+'/pair',{});

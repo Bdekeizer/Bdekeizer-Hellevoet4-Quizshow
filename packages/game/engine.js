@@ -17,10 +17,13 @@ export function validateBank(bank){
   });
   return counts;
 }
-export function createRoom(code,bank,mode,now){
+export function createRoom(code,bank,mode,now,{studio=false,practice=false}={}){
   validateBank(bank);
   if(!['individual','team'].includes(mode)) fail('INVALID_MODE',400);
-  return {code,bank,mode,createdAt:now,phase:'LOBBY',index:-1,revision:0,deadline:null,remaining:null,players:[],votes:{},revealed:[],voided:[],commands:{},audit:[]};
+  if(typeof studio!=='boolean'||typeof practice!=='boolean'||(practice&&!studio)||(studio&&mode!=='individual'))fail('INVALID_MODE',400);
+  const s={code,bank,mode,createdAt:now,phase:'LOBBY',index:-1,revision:0,deadline:null,remaining:null,players:[],votes:{},revealed:[],voided:[],commands:{},audit:[]};
+  if(studio)Object.assign(s,{studio,practice,introDone:false,breakStartedAt:null,currentMediaId:null,outcomeId:null,outcomePlayed:false});
+  return s;
 }
 export function q(s){return s.bank.questions[s.index]??null}
 export function tick(s,now){
@@ -28,7 +31,7 @@ export function tick(s,now){
   return false
 }
 export function join(s,name,id,tokenHash){
-  if(s.phase!=='LOBBY') fail('ROOM_LOCKED');
+  if(s.phase!=='LOBBY'||s.practice) fail('ROOM_LOCKED');
   if(s.players.length>=40) fail('ROOM_FULL');
   if(typeof name!=='string'||name.trim().length<2||name.trim().length>24||/[\u0000-\u001f]/.test(name))fail('INVALID_NAME',400);
   name=name.trim().normalize('NFKC');
@@ -45,7 +48,13 @@ export function castVote(s,id,{questionId,optionId,commandId},now){
   if(s.phase!=='OPEN')fail('WRONG_PHASE');
   if(!q(s).options.some(o=>o.id===optionId))fail('INVALID_OPTION',400);
   if(typeof commandId!=='string'||commandId.length>80||!commandId)fail('INVALID_COMMAND',400);
-  const vote={optionId,commandId,receivedAt:now};s.votes[key]=vote;s.revision++;return vote
+  const vote={optionId,commandId,receivedAt:now};s.votes[key]=vote;
+  // The final vote and the close are one revision. A temporarily disconnected
+  // participant still counts, so the timer or host can close the round instead.
+  if(s.studio&&s.players.length&&s.players.every(p=>s.votes[questionId+':'+p.id])){
+    s.phase='CLOSED';s.deadline=null;
+  }
+  s.revision++;return vote
 }
 const POINTS_PER_CORRECT=100;
 
@@ -88,29 +97,68 @@ export function command(s,c,now){
     const immediate=c.autoOpen===true&&!s.bank.questions[index].media?.before;
     const deadline=immediate?openDeadline():null;
     s.index=index;s.phase=immediate?'OPEN':'MEDIA';s.deadline=deadline;s.remaining=null;
+    if(s.studio){
+      s.breakStartedAt=null;
+      s.currentMediaId=q(s).media?.before?key:null;
+      s.outcomePlayed=false;s.outcomeId=null;
+    }
+  }
+  // A replay invalidates a delayed completion from the previous playback.
+  function beginOutcome(){
+    s.phase='OUTCOME';
+    if(s.studio){s.currentMediaId=key;s.outcomeId=key;s.outcomePlayed=false}
   }
   switch(c.type){
     case 'CUE':{
       const actions=s.phase==='LOBBY'?['intro','play','stop','pause']:['play','pause','replay'];
       const available=['LOBBY','BREAK','FINISHED'].includes(s.phase)||(q(s)?.media&&s.phase!=='STANDINGS');
       if(!available||!actions.includes(c.action))fail('INVALID_CUE');
+      if(s.studio&&c.action==='intro'){s.introDone=false;s.currentMediaId=key}
+      if(s.studio&&c.action==='replay'){
+        if(s.phase==='OUTCOME')beginOutcome();
+        if(s.phase==='MEDIA')s.currentMediaId=key;
+      }
       s.cue={id:key,at:now,phase:s.phase,questionId:c.questionId,action:c.action};break
     }
-    case 'START':allowed('LOBBY');advance(0);break;
+    case 'INTRO_DONE':
+      allowed('LOBBY');
+      if(!s.studio)fail('INVALID_COMMAND',400);
+      if(c.currentMediaId!==s.currentMediaId)fail('STALE_MEDIA');
+      s.currentMediaId=null;s.introDone=true;break;
+    case 'START':
+      allowed('LOBBY');
+      if(s.studio&&!s.practice&&!s.players.length)fail('NO_PLAYERS');
+      advance(0);break;
+    case 'JUMP':
+      if(!s.studio||!s.practice)fail('PRACTICE_ONLY');
+      if(!Number.isInteger(c.ordinal)||c.ordinal<1||c.ordinal>s.bank.questions.length)fail('INVALID_QUESTION',400);
+      advance(c.ordinal-1);
+      // Rehearsing a previously revealed question must hide its solution again.
+      s.votes={};s.revealed=[];s.voided=[];break;
     case 'OPEN':{
-      allowed('MEDIA');s.deadline=openDeadline();s.phase='OPEN';break
+      allowed('MEDIA');
+      if(s.studio&&q(s).media?.before&&(!s.currentMediaId||c.currentMediaId!==s.currentMediaId))fail('STALE_MEDIA');
+      s.deadline=openDeadline();s.phase='OPEN';
+      if(s.studio)s.currentMediaId=null;
+      break
     }
     case 'PAUSE':allowed('OPEN');s.remaining=s.deadline===null?null:Math.max(0,s.deadline-now);s.deadline=null;s.phase='PAUSED';break;
     case 'RESUME':allowed('PAUSED');s.deadline=s.remaining===null?null:now+s.remaining;s.remaining=null;s.phase='OPEN';break;
     case 'CLOSE':allowed('OPEN','PAUSED');s.deadline=null;s.remaining=null;s.phase='CLOSED';break;
-    case 'OUTCOME':allowed('CLOSED');if(!q(s).media?.after)fail('NO_OUTCOME');s.phase='OUTCOME';break;
+    case 'OUTCOME':allowed('CLOSED');if(!q(s).media?.after)fail('NO_OUTCOME');beginOutcome();break;
+    case 'OUTCOME_PLAYED':
+      allowed('OUTCOME');
+      if(!s.studio||!s.outcomeId||c.outcomeId!==s.outcomeId)fail('STALE_MEDIA');
+      s.outcomePlayed=true;break;
     case 'REVEAL':
       allowed('CLOSED','OUTCOME');
       if(s.phase==='CLOSED'&&q(s).media?.after)fail('OUTCOME_REQUIRED');
+      if(s.studio&&s.phase==='OUTCOME'&&!s.outcomePlayed)fail('OUTCOME_NOT_PLAYED');
+      if(s.studio){s.currentMediaId=null;s.outcomeId=null}
       s.revealed.push(q(s).id);s.phase='REVEALED';break;
     case 'VOID':allowed('REVEALED');if(!s.voided.includes(q(s).id))s.voided.push(q(s).id);break;
     case 'STANDINGS':allowed('REVEALED','BREAK');s.phase='STANDINGS';break;
-    case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';break;
+    case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';if(s.studio)s.breakStartedAt=now;break;
     case 'NEXT':allowed('REVEALED','STANDINGS','BREAK');if(s.index===49){s.phase='FINISHED'}else{advance(s.index+1)}break;
     case 'KICK':allowed('LOBBY');s.players=s.players.filter(p=>p.id!==c.playerId);break;
     default:fail('INVALID_COMMAND',400);
@@ -162,6 +210,11 @@ export function createProjector(s,now){
     count:players.length,voteCount,question:projectQuestion(question,phase,revealed,false),
     ownVote:null,ownScore:null
   };
+  const controls=s.studio?{
+    studio:true,practice:s.practice,introDone:s.introDone,
+    currentMediaId:s.currentMediaId,outcomeId:s.outcomeId,outcomePlayed:s.outcomePlayed,
+    breakStartedAt:phase==='BREAK'?s.breakStartedAt:null
+  }:{};
   if(revealed){
     base.result={
       correct:question.correct,explanation:question.explanation,void:s.voided.includes(question.id),
@@ -176,10 +229,13 @@ export function createProjector(s,now){
   };
   if(question&&!revealed)hostFields.result=null;
   return (role,id)=>{
-    if(role==='host')return {...base,...hostFields};
+    if(role==='host')return {...base,...controls,...hostFields};
     const view={...base};
     if(standings)view.ranking=publicRanking;
-    if(role==='display'&&cue)view.cue=cue;
+    if(role==='display'){
+      Object.assign(view,controls);
+      if(cue)view.cue=cue;
+    }
     const profile=role==='player'?profiles.get(id):undefined;
     if(profile){
       const {row,vote}=profile;

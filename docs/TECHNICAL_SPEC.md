@@ -127,3 +127,6 @@ De kampquiz gebruikt uitsluitend individuele deelname voor nieuwe sessies. Het i
 
 ## Vormgeving 0.4.2
 Herstel op verzoek het donkere stadionthema van 0.3.0 voor alle schermen. Behoud de nieuwe fotolobby, desktopfoto's, stemstatus, automatisch openen en individuele deelname. De stadionachtergrond blijft een openbare illustratie zonder privébeelden.
+
+## 0.5.0 Studio
+Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de display-projectie en host-geautoriseerde acties. De normale route door de avond bestaat uit intro, start, 50 vragen, tussenstand en pauze na vraag 30 en eindstand. De presentatie onthult alleen op verzoek. Studio sluit na de laatste stem of de deadline. De presentatie opent de stemmen na de aanloop en staat VAR-onthulling pas na de afloop toe. Oefenen gebruikt een afgeschermde, aparte sessie met vrije vraagkeuze. Bestaande kamers en aparte regie blijven bruikbaar. Zie het goedgekeurde implementatieplan van 26 december 2026.
