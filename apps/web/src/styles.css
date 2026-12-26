@@ -85,7 +85,6 @@ button:disabled{cursor:default}
 #endIntro{position:absolute;right:12px;top:10px}
 .screen-video{max-width:100%;min-width:0}
 .video{width:100%;max-height:62svh;display:block;object-fit:contain;background:#030711;border-radius:12px;aspect-ratio:16/9}
-.wide-video .video{aspect-ratio:19/5}
 .video-actions{font-size:.9rem;padding:7px 0}
 .video-actions button{background:#10233c}
 .question-view .statusline>div:first-child{display:flex;gap:16px;align-items:center}

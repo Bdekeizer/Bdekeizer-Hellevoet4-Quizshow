@@ -67,3 +67,11 @@ Test **Open als speler** op dezelfde laptop als de host. Start de quiz met **Tek
 ## Repetitie met iemand buiten de organisatie
 
 Kopieer via Programma een testlink en open die in een ander browserprofiel. Controleer dat de ontvanger zonder inloggen in een eigen test komt. Sluit een telefoon aan, stem en herlaad. Herhaal vraag 6 en stem opnieuw. Kijk of de vorige stem weg is en de eerdere punten van vraag 1 blijven staan. Controleer de tussenstand, de pauze, beide VAR-aflopen en de eindstand. Begin daarna een nieuwe test zonder telefoon en controleer dat het eerste spel en de gewone quiz onaangetast zijn. De testknop is voor een korte generale repetitie. Gebruik voor alle 50 vragen de gewone oefenstand van de quizmaster.
+
+## Videostudio en kijkvragen
+
+1. Gebruik Node 24, FFmpeg en ffprobe met H.264 en AAC. Voer `npm run check`, `npm test` en `npm run test:video` uit. De laatste opdracht gebruikt alleen tijdelijke testpatronen.
+2. Met de afgeschermde media aanwezig controleert `npm run test:frames` alle 2.848 frames van de twee varianten. Controleer bij afwijkingen eerst de beeldmaat, klok en uiterste actieve kolom per scène. Voeg geen privébeelden aan een ticket toe.
+3. Start na `npm run build` de lokale server met `HOST_KEY=local-test-only npm run dev`. Gebruik Python met Playwright, Pillow en Chromium met H.264. Draai `python tests/editor_browser.py` en `python tests/framing_browser.py`. Stel eventueel `CHROMIUM_PATH` in. De editorproef blokkeert netwerkverkeer na het openen van de editor, vergelijkt de uitsnede en controleert exportduur en geluid. De spelerproef gebruikt gekleurde markers in synthetische opnamen.
+4. Open een nieuwe oefensessie, kies vraag 6 en gebruik **Vergroot**, Escape en R. Controleer de overgang naar stemmen na het laatste frame. Herhaal voor 7 en 8. Controleer dat beide beelden bij 8 zichtbaar zijn en de VAR-aanloop en afloop nog apart spelen. Herhaal de afspeelcontrole vanuit een nieuw offline pakket.
+5. Speel vóór vertrek op de echte tv en in Safari op de telefoon. Vergelijk bij een eigen export beeld, geluid en timing. Controleer dat een fout of annulering de bron intact laat.

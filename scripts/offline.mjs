@@ -67,7 +67,9 @@ async function generate(target) {
       await put(name, data);
     }
     await put('Antwoordblad.html', sheet(questions));
-    await put('index.html', presentation(questions));
+    const framingSource = await readFile(join(root, 'apps/web/src/framing.js'), 'utf8');
+    const framingStyle = await readFile(join(root, 'apps/web/src/framing.css'), 'utf8');
+    await put('index.html', presentation(questions, framingSource, framingStyle));
   } catch (error) {
     await rm(target, { recursive: true, force: true });
     throw error;
@@ -104,7 +106,7 @@ footer{padding-top:5mm;font-weight:bold}
 <p>Tel alleen vragen mee die je op papier speelde en die nog niet in je beginstand zitten.</p></html>`;
 }
 
-function presentation(questions) {
+function presentation(questions, framingSource, framingStyle) {
   const payload = JSON.stringify(questions).replaceAll('<', '\\u003c');
   return `<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -153,6 +155,8 @@ input{width:4em;text-align:center;padding-inline:.1em}
 #action{margin-left:auto;background:#ed3744;border:1px solid #ff8791;min-width:13.9em;font-weight:850;font-size:1.04em}
 #action:disabled{background:#132a48;border-color:var(--line);color:#ccddf0;cursor:default}
 #hint{color:#c3d6ec;font-size:.95em}
+${framingStyle}
+.film .clip-frame{align-self:center;--clip-cap:63vh;max-height:100%}
 </style></head>
 <body><div id="stage"><div id="progress"></div>
 <header><span id="mark">H4</span> Hellevoet 4 <span id="caption"></span><span id="count"></span></header>
@@ -162,7 +166,8 @@ input{width:4em;text-align:center;padding-inline:.1em}
 <button id="full" title="Volledig scherm (F)">Volledig scherm</button>
 <button id="replay" hidden>Herhaal (R)</button><span id="hint">Spatie om verder te gaan</span>
 <button id="action"></button></footer></div>
-<script>(${present.toString()})(${payload})</script></body></html>`;
+<script>${framingSource}
+(${present.toString()})(${payload})</script></body></html>`;
 }
 
 // Serialized into the offline HTML. No fetching, storage or shared device state.
@@ -175,7 +180,7 @@ function present(questions) {
     if (cls) el.className = cls;
     return el;
   };
-  let index = 0, phase, continuation;
+  let index = 0, phase, continuation, shot;
   const photo = (n, fit = false) => {
     const img = make('img', '', fit ? 'fit' : '');
     img.alt = '';
@@ -188,6 +193,8 @@ function present(questions) {
     continuation = fn;
   }
   function frame(name, layout, caption) {
+    shot?.dispose();
+    shot = null;
     scene.querySelector('video')?.pause();
     scene.replaceChildren();
     scene.className = layout;
@@ -231,7 +238,9 @@ function present(questions) {
     const title = intro ? 'De aftrap' : rest ? 'Rust' : outcome ? 'VAR · Afloop' : q.after ? 'VAR · Aanloop' : 'Kijkvraag';
     const info = frame(name, 'film', title);
     const video = make('video');
-    scene.prepend(video);
+    shot = framing.create(q?.[name], video);
+    if (shot) video.className = 'video';
+    scene.prepend(shot?.frame || video);
     video.playsInline = true;
     video.muted = !intro;
     video.loop = rest;

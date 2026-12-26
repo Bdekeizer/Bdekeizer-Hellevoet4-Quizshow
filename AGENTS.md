@@ -29,6 +29,12 @@ De runtime is JavaScript zonder externe runtime-afhankelijkheden. Gebruik Node 2
 - Geef de bediening uitsluitend de display-projectie. Controleer proefstatus, kamer en vraagbezoek op de server. Bewaar uitnodigingen buiten Git, logs en browseropslag.
 - Test zowel zelfstandig presenteren met fictieve spelers als stemmen met een eigen telefoon. Controleer de oorspronkelijke quiz na wijzigingen in gedeelde spelregels.
 
+### Video vanaf 0.7.0
+
+- De editor op `/video` werkt met lokale bestanden. Houd bron, voorbeeld, export en recept op het apparaat van de quizmaster. Vraag geen bredere toegang tot de mediabank. Bewaar geen frames of echte bestandsnamen in testuitvoer.
+- Behoud het receptcontract van de editor en `tools/video/recipe.mjs`. Controleer wijzigingen met `npm run test:video` en de browsertest van de editor.
+- Bij gewijzigde kijkfragmenten moet `npm run test:frames` tegen de nieuwe online- en reservebestanden slagen. Meet de actieve beeldrand per scène opnieuw. Houd de echte afspeelklok en het einde van het fragment leidend. Test ook `tests/framing_browser.py` en de zelfstandige presentatie.
+
 ## 4. Codekwaliteit
 - Mappen op verantwoordelijkheid, components klein, herbruikbaar waar zinvol; scheid view, state, transport, authenticatie en persistering.
 - Geen businesslogica in UI of WebSocket handler; behandel input via validated commands en domeinregels.

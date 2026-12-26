@@ -47,6 +47,7 @@ const show = (() => {
   function release(){
     const old=current;current=null;
     if(!old)return;
+    old.dispose?.();
     old.video.pause();old.video.removeAttribute('src');old.video.load();
     if(old.objectURL)URL.revokeObjectURL(old.objectURL);
     if(old.stage.isConnected){old.stage.replaceChildren();old.stage.hidden=true}
@@ -71,7 +72,7 @@ const show = (() => {
     if(!name){release();stage.hidden=true;return}
     if(current?.stage===stage && current.name===name&&!current.failed&&!preferOnline)return;
     release();stage.hidden=false;
-    stage.className='screen-video'+(name.startsWith('video')?' wide-video':'');
+    stage.className='screen-video';
     const v=document.createElement('video');
     v.className='video';v.controls=true;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
     v.muted=name!=='intro.mp4';
@@ -86,7 +87,38 @@ const show = (() => {
     unlock.textContent='Start intro met geluid';
     unlock.onclick=()=>{v.muted=false;play()};
     item.unlock=unlock;
-    stage.replaceChildren(v,footer,unlock);
+    const shot=framing.create(name,v);
+    stage.replaceChildren(shot?.frame||v,footer,unlock);
+    if(shot){
+      stage.classList.add('clip-player');
+      v.controls=false;
+      const playButton=document.createElement('button'),zoom=document.createElement('button');
+      for(const button of [playButton,zoom]){button.type='button';button.className='mini'}
+      playButton.id='clipPlay';playButton.textContent='Afspelen';
+      zoom.id='clipZoom';zoom.textContent='Vergroot';zoom.setAttribute('aria-expanded','false');
+      footer.insertBefore(playButton,element('replay'));footer.append(zoom);
+      function enlarge(active){
+        stage.classList.toggle('clip-large',active);
+        zoom.textContent=active?'Verklein':'Vergroot';
+        zoom.setAttribute('aria-expanded',String(active));
+      }
+      function escape(e){
+        if(e.key==='Escape'&&stage.classList.contains('clip-large')){
+          e.stopImmediatePropagation();enlarge(false);zoom.focus();
+        }
+      }
+      window.addEventListener('keydown',escape,true);
+      zoom.onclick=()=>enlarge(!stage.classList.contains('clip-large'));
+      playButton.onclick=()=>v.paused ? play() : v.pause();
+      on('play',()=>{playButton.textContent='Pauze'});
+      on('pause',()=>{playButton.textContent='Afspelen'});
+      on('ended',()=>enlarge(false));
+      on('error',()=>{enlarge(false);element('mediaStatus').classList.add('clip-error')});
+      item.dispose=()=>{
+        window.removeEventListener('keydown',escape,true);
+        shot.dispose();enlarge(false);
+      };
+    }
     element('replay').onclick=()=>studio.active?studio.replay():play(true);
     function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
     on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar · '+Math.ceil(v.duration)+' sec')});

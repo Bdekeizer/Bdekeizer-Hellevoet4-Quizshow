@@ -2,6 +2,17 @@
 
 Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudflare Worker, één SQLite Durable Object per sessie, WebSockets en een eigen KV-namespace voor de beelden. De vragenbank, antwoorden, teambeelden, hashes en geheime sleutels blijven buiten Git. De frontend en de server gebruiken JavaScript zonder runtime-afhankelijkheden. De TypeScript-domeinkern is een apart referentiemodel.
 
+## Zelf een video bewerken
+
+1. Open in Studio **Beeld & geluid → Open Videostudio** of ga rechtstreeks naar `/video`. Kies een lokaal bestand op je eigen laptop.
+2. Geef met **Start hier** en **Eindig hier** de grenzen aan. Gebruik **Zoek zwarte randen** voor een voorstel en vergelijk met **Bekijk origineel**. Controleer ook de breedste scène.
+3. Pas de snelheid, het geluid, de helderheid, het contrast en de kleur aan. Kies de hoogte en klik **Video maken**. Houd het tabblad actief tot de download klaarstaat. De browser maakt in realtime een MP4 of WebM, afhankelijk van de ondersteunde formaten.
+4. De download is een kopie. Je bronbestand en de live quiz blijven intact. Gebruik **Opslaan via FFmpeg** voor lange video's, 4K, nauwkeuriger knippen of een export als H.264. De [lokale handleiding](tools/video/README.md) legt ook uit hoe je een bestand omzet dat je browser niet opent.
+
+## Kijkvragen 6, 7 en 8
+
+Open in Studio **Programma → Kijkvraag 6** of vul een vraagnummer in en kies **Oefen vraag**. Tijdens het kijken kun je pauzeren, opnieuw beginnen of vergroten. Met **Verklein** of Escape ga je terug. Bij vraag 6 en 7 volgt de uitsnede de scène. Vraag 8 laat beide beelden tegelijk zien. De bestaande testlink bevat van deze drie vragen alleen nummer 6.
+
 ## Een testlink doorsturen
 
 Kies als quizmaster in Studio **Programma → Kopieer testlink**. De privélink is 30 dagen geldig. Deel hem alleen met vertrouwde testers. Wie hem ontvangt kan zonder wachtwoord een eigen test starten en de vijf gekozen vragen, oplossingen en bijbehorende beelden bekijken. Geef de volledige link door. Na het openen verdwijnt de uitnodiging uit de adresbalk.

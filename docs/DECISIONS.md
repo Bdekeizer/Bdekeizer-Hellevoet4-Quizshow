@@ -30,3 +30,9 @@ Het actieve scherm meldt het video-einde met een unieke afspeelbeurt. Bij uitval
 Het delen van een test mag geen quizmasterwachtwoord vereisen. De organisator maakt een ondertekende uitnodiging van 30 dagen. De browser wisselt het fragment in voor een HttpOnly-cookie waarmee hij testkamers kan aanmaken. De tweede cookie is gebonden aan de spelcode en biedt uitsluitend bediening, de presentatieweergave en resultaten van die eigen test. De server bewaart alleen de vijf testvragen in die kamer. Reguliere spelers en testspelers hebben afzonderlijke snelkoppelingen in de browser.
 
 De vijf fictieve deelnemers krijgen bij het openen een keuze zonder de goede optie te raadplegen. Bij terugspringen verwijdert de spelkern alleen teststemmen vanaf de bestemming. Elk bezoek aan een vraag heeft een eigen volgnummer voor de stem, knoppen en media. Dat voorkomt dubbeltellen door vertraagde berichten.
+
+## Videostudio 0.7.0
+
+Een vaste uitsnede bij de eerste twee kijkvragen zou brede scènes afsnijden. De actieve breedte wisselt tussen 451 en 726 pixels bij vraag 6 en tussen 444 en 830 pixels bij vraag 7. De speler past binnen een stilstaand kader de weergegeven breedte aan het videoframe aan. Bij vraag 8 is de rechterhelft actief. De weergave behoudt beide helften. De videobestanden, lokale controlesommen, afspeelduur en de overgang naar stemmen blijven gelijk.
+
+De editor opent lokale bestanden met een object-URL. De browserexport ondersteunt korte fragmenten. De lokale FFmpeg-route leest dezelfde instellingen en valideert formaat, tijd en geluid voordat hij een nieuwe MP4 opslaat. Het koppelen van een nieuwe versie aan een quizvraag blijft een afzonderlijke beheerstap.

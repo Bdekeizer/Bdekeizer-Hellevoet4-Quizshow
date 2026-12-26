@@ -1,5 +1,14 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.7.0
+
+Videostudio voegt een lokale browsereditor met download, een uitwisselbaar recept en een lokale FFmpeg-export toe. De speler gebruikt dezelfde scènegrenzen in de online quiz en in nieuw gegenereerde offline presentaties. De bestaande videobestanden en spelregels zijn ongewijzigd.
+
+- Alle 40 unit- en domeintests, 8 integratietests op zowel de demo als de privébuild en 5 FFmpeg-proeven met synthetische beelden slaagden. Beide sets kijkvragen zijn doorgemeten op 1.424 frames per set.
+- In Chromium slaagden de volledige 50 vragen, 23 vraagfragmenten, de aparte testavond en de herstelproeven. De proef met gekleurde beeldranden doorliep vragen 6–8 op 375 × 735, 1280 × 720 en 1920 × 1080. De browsereditor is gecontroleerd op vier breedtes, met en zonder geluid en met een netwerkblokkade tijdens het bewerken.
+- De afgeschermde Cloudflare-proef bevestigde de originele beeldmaten, het volgen van bredere scènes, vergroten en het openen van de vier opties. De lokale zelfstandige presentatie is gecontroleerd bij 6, 7, 8 en VAR 41.
+- Resterend is de repetitie op de fysieke tv en een iPhone. Browseropnames zijn realtime, de selectie kan daardoor iets afwijken. Opschalen voegt geen oorspronkelijk detail toe.
+
 ## Release 0.6.0
 
 De organisator kan vanuit Programma een aparte testkoppeling delen die geen wachtwoord vereist. In een eigen spel doorloopt de tester vijf vragen met fictieve spelers en eventueel een eigen telefoon. De standaardquiz blijft gescheiden van de test.
