@@ -3,7 +3,7 @@ import {demoBank} from './demo-bank.mjs';
 const root=new URL('../',import.meta.url);
 const assets={};
 const scripts=['show','sync','start','host','board','app'];
-const styles=['styles','experience','board','pitch'];
+const styles=['styles','experience','board','light'];
 const assetsList=[['index.html','text/html; charset=utf-8'],
   ...scripts.map(f=>[f+'.js','text/javascript; charset=utf-8']),
   ...styles.map(f=>[f+'.css','text/css; charset=utf-8'])];

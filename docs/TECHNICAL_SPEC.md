@@ -116,3 +116,8 @@ De paragrafen hierboven over de oorspronkelijk beoogde stack, uitsluitend lokale
 - Een los tv-scherm krijgt met een eenmalige, vijf minuten geldige koppeling alleen toegang tot het gekozen spel. Het delen van een gastlink verleent geen hostrechten. De quizmaster kan uitloggen.
 - De telefoon herstelt de actieve sessie na schermvergrendeling of netwerkverlies. Bij uitval van WebSockets moeten gewone HTTP-verzoeken nog steeds werken. Toon de werkelijke toestand en bevestig alleen door de server ontvangen stemmen. Zorg dat een herhaling van dezelfde stem nooit extra punten oplevert.
 - Bescherm de VAR-volgorde en hergebruik de scoreberekening per update. Controleer bij 30 spelers, 50 vragen, bij een verbroken verbinding, en op mobiel, tv en quizmaster.
+
+### Speelbaarheid 0.4.0
+- In het dashboard staat automatisch openen standaard aan. START en NEXT kunnen gewone vragen in dezelfde servertransactie openen met de gekozen timer. De kijkfase blijft verplicht voor video- en VAR-vragen. Bij uitschakelen blijft de oorspronkelijke handmatige bediening beschikbaar.
+- Spelers zien vóór de opties expliciet of zij kunnen stemmen, wachten of hun keuze al is geregistreerd. De tv behoudt een afzonderlijke leesrol, ook in dezelfde browser. De host kan in de lobby een spelerstab openen.
+- Een lichte rood-wit-blauwe presentatie gebruikt teambeelden prominenter binnen de kamer. Teambeelden blijven buiten de openbare startpagina en Git. Controleer toetsenbord, muisklik en telefoonbediening, inclusief een host en speler in dezelfde browsersessie.

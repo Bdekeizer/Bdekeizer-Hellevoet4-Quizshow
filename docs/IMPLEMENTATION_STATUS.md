@@ -1,5 +1,14 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.4.0
+Tekstvragen openen automatisch tenzij de quizmaster handmatig kiest. Video en VAR behouden de aparte kijkfase. Lichte clubstijl, grotere teamfoto’s en een directe deelnemerstestlink.
+
+### Lokale verificatie
+- 24 unit- en domeintests, vijf integratietests, private productiebuild.
+- Chromium met host en speler in dezelfde browser: muis, Enter, automatisch en handmatig openen.
+- Alle 50 vragen, 23 vraagfragmenten en drie gesimuleerde telefoonformaten opnieuw getest. Geen onbereikbare antwoordknoppen.
+- 25-deelnemersproef met tv, verbindingsherstel en klassement opnieuw geslaagd. Fysieke toestellen en wifi ter plaatse blijven repetitiepunten.
+
 ## Release 0.3.0
 De quizmaster kan een ander toestel koppelen met een eenmalige tv-link. De tv heeft alleen leesrechten. Bij een onderbroken liveverbinding blijft het scherm via HTTP bijwerken. De eigen keuze, punten en positie zijn op de telefoon zichtbaar. Op de tv komen alle namen voorbij. De server berekent elke ranglijst één keer per update en vereist de aparte VAR-afloop.
 
