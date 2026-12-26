@@ -1,5 +1,8 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.4.1
+Deelnemers vullen uitsluitend hun naam in. Nieuwe sessies worden individueel aangemaakt. 24 unit- en vijf integratietests en de laptopregressie zijn lokaal geslaagd.
+
 ## Release 0.4.0
 Tekstvragen openen automatisch tenzij de quizmaster handmatig kiest. Video en VAR behouden de aparte kijkfase. Lichte clubstijl, grotere teamfoto’s en een directe deelnemerstestlink.
 

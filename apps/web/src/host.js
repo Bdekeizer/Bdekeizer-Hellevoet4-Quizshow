@@ -11,14 +11,13 @@ async function hostHome(){
   const saved=savedRoom('host');
   try{autoOpen=localStorage.getItem('h4-auto-open')!=='false'}catch{}
   app.innerHTML=shell('<section class="hero"><p class="eyebrow">Quizmaster</p><h1>Spel starten</h1>'+
-    '<div class="form"><label for="mode">Spelmodus</label><select id="mode"><option value="individual">Iedereen individueel</option>'+
-    '<option value="team">Eén toestel per team</option></select><button class="primary" id="create">Nieuwe sessie aanmaken</button>'+
+    '<div class="form"><button class="primary" id="create">Nieuwe sessie aanmaken</button>'+
     (saved?'<button id="resume">Hervat spel '+saved+'</button>':'')+
     '<label for="resumeCode">Of bestaande spelcode</label><input id="resumeCode" maxlength="10" placeholder="Spelcode">'+
     '<button id="openExisting">Open bestaande sessie</button></div><p class="muted small">Elk nieuw spel heeft een eigen QR-code en scores.</p></section>','',logoutButton);
   bindLogout();
   document.querySelector('#create').onclick=busy(async()=>{
-    const r=await api('/api/host/create',{mode:document.querySelector('#mode').value});startRoom(r.code,'host');
+    const r=await api('/api/host/create',{mode:'individual'});startRoom(r.code,'host');
   });
   if(saved)document.querySelector('#resume').onclick=()=>startRoom(saved,'host');
   document.querySelector('#openExisting').onclick=()=>{

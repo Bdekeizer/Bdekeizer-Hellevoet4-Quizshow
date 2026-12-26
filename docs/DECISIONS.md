@@ -12,3 +12,6 @@ WebSockets blijven de primaire verbinding. Bij uitval haalt de browser ongeveer 
 
 ## Speelbaarheid en vormgeving 0.4.0
 Tekstvragen openen standaard direct bij Start en Volgende. De quizmaster kan dit uitschakelen. Video en VAR blijven handmatig zodat niemand al moet stemmen voordat het fragment gezien is. De server voert de faseovergang atomair uit. De speler ziet of stemmen mogelijk is en of de server de keuze heeft ontvangen. De lichte clubstijl geldt op alle schermen; persoonlijke fotos blijven achter de roomcode.
+
+## Individuele deelname 0.4.1
+Nieuwe sessies starten individueel, zonder teamkeuze in het dashboard. Het deelnemerformulier vraagt alleen om een naam. Bestaande sessies blijven behoudend compatibel.

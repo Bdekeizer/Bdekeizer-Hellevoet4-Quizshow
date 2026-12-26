@@ -121,3 +121,6 @@ De paragrafen hierboven over de oorspronkelijk beoogde stack, uitsluitend lokale
 - In het dashboard staat automatisch openen standaard aan. START en NEXT kunnen gewone vragen in dezelfde servertransactie openen met de gekozen timer. De kijkfase blijft verplicht voor video- en VAR-vragen. Bij uitschakelen blijft de oorspronkelijke handmatige bediening beschikbaar.
 - Spelers zien vóór de opties expliciet of zij kunnen stemmen, wachten of hun keuze al is geregistreerd. De tv behoudt een afzonderlijke leesrol, ook in dezelfde browser. De host kan in de lobby een spelerstab openen.
 - Een lichte rood-wit-blauwe presentatie gebruikt teambeelden prominenter binnen de kamer. Teambeelden blijven buiten de openbare startpagina en Git. Controleer toetsenbord, muisklik en telefoonbediening, inclusief een host en speler in dezelfde browsersessie.
+
+## Individuele deelname (0.4.1)
+De kampquiz gebruikt uitsluitend individuele deelname voor nieuwe sessies. Het invoerveld heet Jouw naam, met een persoonsnaam als voorbeeld. De host maakt direct een individuele sessie aan. De bestaande teammodus in het protocol blijft voor compatibiliteit met oudere sessies behouden.
