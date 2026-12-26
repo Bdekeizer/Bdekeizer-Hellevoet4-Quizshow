@@ -17,6 +17,7 @@
     "test:video": "node --test tests/video-cli.mjs tests/video-studio.mjs",
     "test:frames": "node tests/check-framing.mjs",
     "video:studio": "node tools/video/studio.mjs",
-    "test:hd": "python3 tests/hd_models.py && python3 tests/hd_pipeline.py && node --test tests/video-hd.mjs"
+    "test:hd": "python3 tests/hd_models.py && python3 tests/hd_pipeline.py && node --test tests/video-hd.mjs",
+    "test:hd:browser": "python3 tests/hd_browser.py"
   }
 }

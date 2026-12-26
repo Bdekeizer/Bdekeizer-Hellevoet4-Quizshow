@@ -78,6 +78,8 @@ Kopieer via Programma een testlink en open die in een ander browserprofiel. Cont
 
 ## HD-proef 0.8.0
 
+De aanvullende proef `npm run test:hd:browser` vereist dezelfde HD-installatie, Python Playwright en Chromium met H.264 en AAC (eventueel via `CHROMIUM_PATH`). De proef start zelf een lokale Videostudio en maakt twee tijdelijke testkaarten met geluid. Bij 16:9 mag alleen de toegevoegde zwarte rand verdwijnen. Bij 4:3 moet het volledige beeld behouden blijven. Controleer in beide gevallen alle 60 beelden op de vier gekleurde hoekpunten, het centrale vierkant en de scèneovergang. De test controleert ook het rapport, de MP4-download, het afspelen tot het einde en de ongewijzigde bron.
+
 1. Gebruik de [installatie voor de laptop](../tools/video/README.md). Voer `npm run test:video` en `npm run test:hd` uit. Test ook `python3 tests/editor_browser.py` en `python3 tests/framing_browser.py` met de lokale server. Houd testbeelden buiten de repository.
 2. Start de lokale Videostudio. Sleep er een korte, vertrouwde MP4 in. Test Premium met alle vijf opties, annuleren, opnieuw beginnen, de MP4 downloaden en terugkijken. Controleer het rapport. Open ook een recept uit de gehoste editor. Een andere lokale server of een tab zonder sleutel mag de export niet starten.
 3. Monteer de neutrale proef van vraag 6 uitsluitend in een aparte, besloten lokale spelkopie. Controleer beide versies met `npm run test:frames`. De oorspronkelijke beeldstrook en de vervangende 1080p-versie hebben verschillende controles. Gebruik na mediamutaties in die kopie `node scripts/check-media.mjs`, bouw de privékopie en test ook de reserve.

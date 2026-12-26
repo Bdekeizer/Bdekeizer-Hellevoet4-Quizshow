@@ -39,6 +39,7 @@ De editor opent lokale bestanden met een object-URL. De browserexport ondersteun
 
 ## Videostudio 0.8.0, proef
 
+- De browserproef voor HD heeft een eigen opdracht. Zo blijft de reguliere HD-test bruikbaar zonder Playwright. De proef gebruikt alleen tijdelijke testkaarten en meet de positie en grootte van de markeringen per beeld. De gemiddelde kleur alleen kan een afgesneden rand missen.
 - De website blijft bruikbaar als eenvoudige editor en als ontwerper van instellingen. Hetzelfde scherm kan apart op de laptop worden gestart. Een tijdelijke lokale server accepteert alleen de eigen oorsprong, met een privésleutel per start. Hij heeft geen verbinding met de quizbank. Elke opdracht heeft een eigen tijdelijke map. Na downloaden, afbreken of mislukken wordt de werkmap opgeruimd.
 - Kies kleine lokale FSRCNN-modellen met een vaste integriteitscontrole, lichte correcties en een controle achteraf. Een proef met een verkleind voorbeeld schat de reconstructiefout per model. De quizmaster controleert de relevante details. We gebruiken geen generatief gezichtsherstel.
 - Alleen een geautoriseerd scherm mag de vooraf geladen gegevens uit de spelkamer lezen en uitsluitend zodra de vraag aan de beurt is. De tijdelijke kopie blijft beperkt tot één bestand van maximaal 16 MiB, bruikbaar voor 60 seconden. Een gecontroleerde lokale reserve kan in de browser al laden. De VAR-afloop wacht altijd tot de juiste fase.
