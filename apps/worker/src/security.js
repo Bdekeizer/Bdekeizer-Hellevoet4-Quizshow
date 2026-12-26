@@ -25,3 +25,17 @@ export async function displayExpiry(req,code,secret,now){
   const expected=await sign('display:'+code+':'+m[1]+'.'+m[2],secret);
   return equal(m[3],expected)?Number(m[1]):0;
 }
+
+// These are separate capabilities. An invitation creates sandbox rooms only.
+// The browser operating a sandbox gets a cookie bound to that single code.
+export async function trialPass(scope,secret,until){
+  const hex=await sign('trial:'+scope+':'+until,secret);
+  const mac=btoa(String.fromCharCode(...hex.match(/../g).map(pair=>parseInt(pair,16))));
+  return until+'.'+mac.replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+export async function trialExpiry(value,scope,secret,now){
+  if(typeof value!=='string'||!secret||!/^\d{13}\.[A-Za-z0-9_-]{43}$/.test(value))return 0;
+  const until=Number(value.slice(0,13));
+  if(until<=now)return 0;
+  return equal(value,await trialPass(scope,secret,until))?until:0;
+}

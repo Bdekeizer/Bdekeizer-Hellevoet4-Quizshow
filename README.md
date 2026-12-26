@@ -2,6 +2,15 @@
 
 Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudflare Worker, één SQLite Durable Object per sessie, WebSockets en een eigen KV-namespace voor de beelden. De vragenbank, antwoorden, teambeelden, hashes en geheime sleutels blijven buiten Git. De frontend en de server gebruiken JavaScript zonder runtime-afhankelijkheden. De TypeScript-domeinkern is een apart referentiemodel.
 
+## Een testlink doorsturen
+
+Kies als quizmaster in Studio **Programma → Kopieer testlink**. De privélink is 30 dagen geldig. Deel hem alleen met vertrouwde testers. Wie hem ontvangt kan zonder wachtwoord een eigen test starten en de vijf gekozen vragen, oplossingen en bijbehorende beelden bekijken. Geef de volledige link door. Na het openen verdwijnt de uitnodiging uit de adresbalk.
+
+1. Open de link op je laptop en kies **Test de volledige quizavond**. Iedere start maakt een eigen spel met vijf fictieve spelers. Ze stemmen automatisch. De test werkt ook zonder telefoon.
+2. Scan de QR-code vóór de eerste vraag om zelf mee te spelen. Gebruik op de telefoon een voornaam. Bekijk de intro en volg met spatie de knop rechtsonder. Je speelt vraag 1, 6, 30, de tussenstand, de pauze, VAR 41 en VAR 50 en ziet de eindstand. Je kunt de pauze direct met spatie beëindigen.
+3. Met **Meer** spring je naar een andere testvraag. Vanaf die vraag worden de teststemmen en punten opnieuw opgebouwd. Na afloop kun je een nieuw spel maken. Een onderbroken test kan in dezelfde browser worden hervat. Een spelsessie duurt maximaal 24 uur.
+4. Meld problemen met het vraagnummer en het gebruikte toestel. De link voor testers verleent geen toegang tot de gewone quizmasterbediening.
+
 ## De hele avond met één laptop
 
 1. Sluit de tv aan, dupliceer het laptopscherm en kies de tv als geluidsuitgang. Open `/host` in één venster. Log in en kies **Beeld & geluid**. Controleer de 60 online bestanden en luister naar **Test geluid**. De bestandscontrole telt de beschikbare namen. De korte oefening test het afspelen.
@@ -38,6 +47,8 @@ De lokale server luistert op 127.0.0.1. De Node-adapter emuleert Cloudflare met 
 Optionele browsertest met Python Playwright, Chromium en de private build. Start `HOST_KEY=local-test-only npm run dev` en voer in een tweede terminal `python tests/mobile_browser.py` uit. Stel zo nodig `CHROMIUM_PATH` in. Het script accepteert alleen loopback. De tests controleren de vragen, videonamen, afspelen, aanraakbediening en drie telefoonformaten. Gebruik ook `python tests/reliability_browser.py` met Playwright 1.48 of hoger voor tv-koppeling, verbroken WebSockets, opnieuw scannen, 25 scores en uitloggen.
 
 Voer ook `python tests/laptop_browser.py`, `python tests/studio_browser.py` en `python tests/studio_recovery.py` uit tegen dezelfde private lokale build. De Studio-tests gebruiken gescheiden browsercontexten en laten de echte videospeler het einde van elk fragment melden. De wachttijd wordt verkort door door te spoelen. De tweede Studio-test onderbreekt opzettelijk videostreams en een quizmasteropdracht.
+
+Met `python tests/trial_browser.py` test je ook een uitnodiging met drie gescheiden browserprofielen voor de quizmaster, de tester en een speler. Verstuur nooit echte testlinks in documentatie, testuitvoer of Git.
 
 Genereer na de privébuild een nieuw noodpakket buiten het project met `node scripts/offline.mjs /absoluut/pad/naar/nieuwe-map`. De bovenliggende map moet al bestaan. Houd de uitvoer buiten Git, de Worker en openbare opslag.
 

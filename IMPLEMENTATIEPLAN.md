@@ -1,6 +1,10 @@
 # Implementatieplan — Hellevoet 4 Quizshow Malmedy 2027
 
-## Actuele uitvoering 0.5.0
+## Uitbreiding 0.6.0
+
+Eén deelbare testlink doorloopt de verschillende spelvormen met vijf automatische spelers en optionele telefoonstemmen. Open de instructies voor de tester in [README.md](README.md).
+
+## Uitvoering 0.5.0
 
 Het goedgekeurde vervolgplan van 26 december 2026 kiest voor één presentatievenster op een gedupliceerd scherm. Individuele spelers scannen de QR-code. De vijf onderdelen zijn projectie zonder oplossingen, één hoofdactie, mediacontrole en VAR, geïsoleerd oefenen met hervatten en een integrale vrijgaveproef met offline reserve. Het bedieningsdraaiboek staat in [README.md](README.md), het testbewijs in [de implementatiestatus](docs/IMPLEMENTATION_STATUS.md) en de locatieproef in [het testdraaiboek](docs/TEST_RUNBOOK.md).
 

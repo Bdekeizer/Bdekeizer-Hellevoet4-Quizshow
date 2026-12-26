@@ -4,7 +4,9 @@ function primaryStep(view,shortTour=false){
   const {phase,question:q,practice,count,introDone,outcomePlayed}=view;
   const step=(action,label)=>({action,label});
   const next=()=>{
-    const ordinal=practice&&shortTour&&({1:6,6:30,30:41,41:50})[q.ordinal];
+    const target=({1:6,6:30,30:41,41:50})[q.ordinal];
+    if(view.trial&&target)return step('NEXT','Naar vraag '+target);
+    const ordinal=practice&&shortTour&&target;
     if(ordinal)return {action:'JUMP',ordinal,label:'Oefen vraag '+ordinal};
     return step('NEXT',q.ordinal===50?'Toon einduitslag':
       [10,30,40].includes(q.ordinal)?'Start vraag '+(q.ordinal+1):'Volgende vraag');
@@ -21,7 +23,7 @@ function primaryStep(view,shortTour=false){
     case 'REVEALED':return q.ordinal===30?step('STANDINGS','Toon tussenstand'):next();
     case 'STANDINGS':return q.ordinal===30?step('BREAK','Start bierpauze'):next();
     case 'BREAK':return next();
-    case 'FINISHED':return step('home','Terug naar Studio');
+    case 'FINISHED':return step('home',view.trial?'Terug naar de test':'Terug naar Studio');
     default:return step(null,'Verbinden…');
   }
 }

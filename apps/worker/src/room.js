@@ -76,7 +76,7 @@ export class QuizRoom {
       if(path==='/create'){
         if(role!=='host')return json({error:'NOT_AUTHORIZED'},403);
         if(this.read())return json({error:'ROOM_EXISTS'},409);
-        const b=await jsonBody(req);const s=createRoom(b.code,BANK,b.mode,now,{studio:b.studio,practice:b.practice});
+        const b=await jsonBody(req);const s=createRoom(b.code,BANK,b.mode,now,{studio:b.studio,practice:b.practice,trial:b.trial});
         if(this.read())return json({error:'ROOM_EXISTS'},409);
         this.write(s);return json({code:s.code})
       }
@@ -88,6 +88,7 @@ export class QuizRoom {
       const pairing=path==='/pair'?randomHex(32):path==='/claim'?input?.token:null;
       const pairHash=typeof pairing==='string'&&/^[a-f0-9]{64}$/.test(pairing)?await hash(pairing):null;
       let s=this.read();if(!s)return json({error:'ROOM_NOT_FOUND'},404);
+      if(req.headers.get('x-trial-only')==='1'&&!s.trial)return forbidden();
       const at=Date.now(),roomEnd=s.createdAt+ROOM_MS;
       if(at>=roomEnd)return json({error:'ROOM_EXPIRED'},410);
       const expiresAt=role==='player'?roomEnd:Math.min(roomEnd,Number(req.headers.get('x-expires-at')));
@@ -114,7 +115,7 @@ export class QuizRoom {
       if(path==='/roster'){
         if(role!=='host')return forbidden();
         if(s.phase!=='LOBBY')return json({error:'WRONG_PHASE'},409);
-        return json({players:s.players.map(({id,name})=>({id,name}))});
+        return json({players:s.players.filter(p=>!p.bot).map(({id,name})=>({id,name}))});
       }
       if(path==='/join'){
         if(!this.limit('join:'+req.headers.get('x-client'),60,now))return json({error:'RATE_LIMIT'},429);

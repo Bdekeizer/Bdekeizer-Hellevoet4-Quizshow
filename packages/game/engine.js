@@ -1,5 +1,7 @@
 /** Authoritative, serializable game state. All operations run synchronously inside a room transaction. */
 export const ROUNDS = ['Foute humor','Hellevoet 4','Voetbalkennis','VAR-room'];
+const TRIAL_QUESTIONS = [1,6,30,41,50];
+const TRIAL_BOTS = ['Bot · De Spits','Bot · De Keeper','Bot · De Linksback','Bot · De Nummer 10','Bot · De Grensrechter'];
 export class GameError extends Error {
   constructor(code, status=409){super(code);this.code=code;this.status=status}
 }
@@ -17,12 +19,19 @@ export function validateBank(bank){
   });
   return counts;
 }
-export function createRoom(code,bank,mode,now,{studio=false,practice=false}={}){
+export function createRoom(code,bank,mode,now,{studio=false,practice=false,trial=false}={}){
   validateBank(bank);
   if(!['individual','team'].includes(mode)) fail('INVALID_MODE',400);
   if(typeof studio!=='boolean'||typeof practice!=='boolean'||(practice&&!studio)||(studio&&mode!=='individual'))fail('INVALID_MODE',400);
+  if(typeof trial!=='boolean'||(trial&&(!studio||practice)))fail('INVALID_MODE',400);
   const s={code,bank,mode,createdAt:now,phase:'LOBBY',index:-1,revision:0,deadline:null,remaining:null,players:[],votes:{},revealed:[],voided:[],commands:{},audit:[]};
   if(studio)Object.assign(s,{studio,practice,introDone:false,breakStartedAt:null,currentMediaId:null,outcomeId:null,outcomePlayed:false});
+  if(trial){
+    // Keep only the five authorised questions, in order, even in persisted state.
+    s.bank={version:bank.version,questions:TRIAL_QUESTIONS.map(n=>bank.questions[n-1])};
+    s.trial=true;s.trialTurn=0;
+    s.players=TRIAL_BOTS.map((name,i)=>({id:'bot-'+(i+1),name,bot:true}));
+  }
   return s;
 }
 export function q(s){return s.bank.questions[s.index]??null}
@@ -39,9 +48,10 @@ export function join(s,name,id,tokenHash){
   s.players.push({id,name,tokenHash});s.revision++;
   return id
 }
-export function castVote(s,id,{questionId,optionId,commandId},now){
+export function castVote(s,id,{questionId,optionId,commandId,trialTurn},now){
   tick(s,now);
-  if(!s.players.some(p=>p.id===id))fail('NOT_AUTHORIZED',403);
+  if(!s.players.some(p=>p.id===id&&!p.bot))fail('NOT_AUTHORIZED',403);
+  if(s.trial&&trialTurn!==s.trialTurn)fail('STALE_STATE');
   if(!q(s)||questionId!==q(s).id)fail('WRONG_QUESTION');
   const key=questionId+':'+id, old=s.votes[key];
   if(old){if(old.commandId===commandId&&old.optionId===optionId)return old;fail('ALREADY_VOTED')}
@@ -49,12 +59,33 @@ export function castVote(s,id,{questionId,optionId,commandId},now){
   if(!q(s).options.some(o=>o.id===optionId))fail('INVALID_OPTION',400);
   if(typeof commandId!=='string'||commandId.length>80||!commandId)fail('INVALID_COMMAND',400);
   const vote={optionId,commandId,receivedAt:now};s.votes[key]=vote;
+  closeIfComplete(s,questionId);
+  s.revision++;return vote
+}
+function closeIfComplete(s,questionId){
   // The final vote and the close are one revision. A temporarily disconnected
   // participant still counts, so the timer or host can close the round instead.
   if(s.studio&&s.players.length&&s.players.every(p=>s.votes[questionId+':'+p.id])){
     s.phase='CLOSED';s.deadline=null;
   }
-  s.revision++;return vote
+}
+function voteForBots(s,now){
+  const {id,options}=q(s);
+  // Rotate through the available options without consulting the answer key.
+  s.players.forEach((player,i)=>{
+    if(!player.bot)return;
+    const optionId=options[(i+s.index)%options.length].id;
+    s.votes[id+':'+player.id]={optionId,commandId:'bot-'+s.trialTurn+'-'+i,receivedAt:now};
+  });
+  closeIfComplete(s,id);
+}
+function resetTrialFrom(s,index){
+  const reset=new Set(s.bank.questions.slice(index).map(question=>question.id));
+  for(const id of reset){
+    for(const player of s.players)delete s.votes[id+':'+player.id];
+  }
+  s.revealed=s.revealed.filter(id=>!reset.has(id));
+  s.voided=s.voided.filter(id=>!reset.has(id));
 }
 const POINTS_PER_CORRECT=100;
 
@@ -85,6 +116,7 @@ export function command(s,c,now){
   tick(s,now);
   // A concurrent vote changes revision, but should not reject a safe host command. Guard using expected phase and question.
   if(c.expectedPhase!==s.phase||c.questionId!==(q(s)?.id??null))fail('STALE_STATE');
+  if(s.trial&&s.trialTurn>0&&c.trialTurn!==s.trialTurn)fail('STALE_STATE');
   const allowed=(...phases)=>{if(!phases.includes(s.phase))fail('WRONG_PHASE')};
   function openDeadline(){
     const seconds=c.seconds;
@@ -96,7 +128,12 @@ export function command(s,c,now){
   function advance(index){
     const immediate=c.autoOpen===true&&!s.bank.questions[index].media?.before;
     const deadline=immediate?openDeadline():null;
+    if(s.trial){
+      s.trialTurn++;
+      if(c.type==='JUMP')resetTrialFrom(s,index);
+    }
     s.index=index;s.phase=immediate?'OPEN':'MEDIA';s.deadline=deadline;s.remaining=null;
+    if(immediate&&s.trial)voteForBots(s,now);
     if(s.studio){
       s.breakStartedAt=null;
       s.currentMediaId=q(s).media?.before?key:null;
@@ -129,17 +166,21 @@ export function command(s,c,now){
       allowed('LOBBY');
       if(s.studio&&!s.practice&&!s.players.length)fail('NO_PLAYERS');
       advance(0);break;
-    case 'JUMP':
-      if(!s.studio||!s.practice)fail('PRACTICE_ONLY');
-      if(!Number.isInteger(c.ordinal)||c.ordinal<1||c.ordinal>s.bank.questions.length)fail('INVALID_QUESTION',400);
-      advance(c.ordinal-1);
+    case 'JUMP':{
+      if(!s.studio||(!s.practice&&!s.trial))fail('PRACTICE_ONLY');
+      const index=s.bank.questions.findIndex(question=>question.ordinal===c.ordinal);
+      if(index<0)fail('INVALID_QUESTION',400);
+      advance(index);
       // Rehearsing a previously revealed question must hide its solution again.
-      s.votes={};s.revealed=[];s.voided=[];break;
+      if(s.practice){s.votes={};s.revealed=[];s.voided=[]}
+      break
+    }
     case 'OPEN':{
       allowed('MEDIA');
       if(s.studio&&q(s).media?.before&&(!s.currentMediaId||c.currentMediaId!==s.currentMediaId))fail('STALE_MEDIA');
       s.deadline=openDeadline();s.phase='OPEN';
       if(s.studio)s.currentMediaId=null;
+      if(s.trial)voteForBots(s,now);
       break
     }
     case 'PAUSE':allowed('OPEN');s.remaining=s.deadline===null?null:Math.max(0,s.deadline-now);s.deadline=null;s.phase='PAUSED';break;
@@ -159,8 +200,11 @@ export function command(s,c,now){
     case 'VOID':allowed('REVEALED');if(!s.voided.includes(q(s).id))s.voided.push(q(s).id);break;
     case 'STANDINGS':allowed('REVEALED','BREAK');s.phase='STANDINGS';break;
     case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';if(s.studio)s.breakStartedAt=now;break;
-    case 'NEXT':allowed('REVEALED','STANDINGS','BREAK');if(s.index===49){s.phase='FINISHED'}else{advance(s.index+1)}break;
-    case 'KICK':allowed('LOBBY');s.players=s.players.filter(p=>p.id!==c.playerId);break;
+    case 'NEXT':allowed('REVEALED','STANDINGS','BREAK');if(s.index===s.bank.questions.length-1){s.phase='FINISHED'}else{advance(s.index+1)}break;
+    case 'KICK':
+      allowed('LOBBY');
+      if(s.trial&&s.players.some(p=>p.id===c.playerId&&p.bot))fail('NOT_AUTHORIZED',403);
+      s.players=s.players.filter(p=>p.id!==c.playerId);break;
     default:fail('INVALID_COMMAND',400);
   }
   if(c.type!=='CUE'&&c.type!=='KICK')delete s.cue;
@@ -210,6 +254,7 @@ export function createProjector(s,now){
     count:players.length,voteCount,question:projectQuestion(question,phase,revealed,false),
     ownVote:null,ownScore:null
   };
+  if(s.trial)Object.assign(base,{trial:true,trialTurn:s.trialTurn,botCount:TRIAL_BOTS.length});
   const controls=s.studio?{
     studio:true,practice:s.practice,introDone:s.introDone,
     currentMediaId:s.currentMediaId,outcomeId:s.outcomeId,outcomePlayed:s.outcomePlayed,

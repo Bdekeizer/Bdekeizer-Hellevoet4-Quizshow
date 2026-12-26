@@ -268,3 +268,56 @@ test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, tim
  const first=await simulate(),second=await simulate();
  assert.deepEqual(first,second);
 });
+
+test('A test invitation creates only a new test, with controls scoped to that test',async()=>{
+ const {trialPass,trialExpiry}=await import('../apps/worker/src/security.js');
+ const t=Date.now(),pass=await trialPass('invite',env.HOST_KEY,t+1000);
+ assert.equal(await trialExpiry(pass,'invite',env.HOST_KEY,t),t+1000);
+ assert.equal(await trialExpiry(pass,'invite',env.HOST_KEY,t+1000),0);
+ assert.equal(await trialExpiry(pass,'room:A',env.HOST_KEY,t),0);
+ assert.equal((await req('/test')).status,200);
+ assert.equal((await req('/api/test/start',{})).status,403);
+ assert.equal((await req('/api/host/test-invite',{})).status,403);
+ assert.equal((await req('/api/test/access',{invite:'incorrect'})).status,403);
+ const auth=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
+ const live=await req('/api/host/create',{studio:true,mode:'individual'},auth);
+ const {invite}=(await req('/api/host/test-invite',{},auth)).data;
+ const access=await req('/api/test/access',{invite});
+ assert.equal(access.status,200);
+ assert.equal((await req('/api/test/session',undefined,access.cookie)).data.allowed,true);
+ assert.equal((await req('/api/host/session',undefined,access.cookie)).data.authenticated,false);
+ assert.equal((await req('/api/host/create',{mode:'individual'},access.cookie)).status,403);
+ const trial=await req('/api/test/start',{mode:'team',trial:false},access.cookie);
+ const other=await req('/api/test/start',{},access.cookie);
+ assert.equal(trial.status,200);
+ const base='/api/room/'+trial.data.code;
+ assert.notEqual(other.data.code,trial.data.code);
+ assert.equal((await req('/test/'+trial.data.code)).status,200);
+ assert.equal((await req(base+'/snapshot?role=display',undefined,access.cookie)).status,403);
+ assert.equal((await req(base+'/snapshot?role=host',undefined,trial.cookie)).status,403);
+ assert.equal((await req(base+'/pair',{},trial.cookie)).status,403);
+ for(const room of [other,live]){
+   const site='/api/room/'+room.data.code;
+   assert.equal((await req(site+'/command',{},trial.cookie)).status,403);
+   assert.equal((await req(site+'/results',undefined,trial.cookie)).status,403);
+   assert.equal((await req(site+'/snapshot?role=display',undefined,trial.cookie)).status,403);
+ }
+ const view=async()=> (await req(base+'/snapshot?role=display',undefined,trial.cookie)).data;
+ const lobby=await view();
+ assert.ok(lobby.trial&&lobby.studio&&!lobby.practice&&lobby.mode==='individual');
+ assert.equal(lobby.count,5);
+ assert.equal((await req(base+'/qr',undefined,trial.cookie)).status,200);
+ assert.equal((await req(base+'/results',undefined,trial.cookie)).status,200);
+ const phone=(await req(base+'/join',{name:'Proef'})).cookie;
+ const testRoster=await req(base+'/roster',undefined,trial.cookie);
+ assert.deepEqual(testRoster.data.players.map(p=>p.name),['Proef']);
+ const command={type:'START',autoOpen:true,seconds:30,expectedPhase:'LOBBY',questionId:null,commandId:'first',trialTurn:0};
+ assert.equal((await req(base+'/command',command,phone)).status,403);
+ assert.equal((await req(base+'/command',command,trial.cookie)).status,200);
+ const s=await view();
+ assert.equal(s.voteCount,5);assert.equal(s.count,6);assert.equal(s.phase,'OPEN');
+ assert.equal(s.result,undefined);assert.equal(s.hostAnswer,undefined);
+ assert.ok((await req(base+'/vote',{questionId:s.question.id,optionId:s.question.options[0].id,trialTurn:s.trialTurn,commandId:'ok'},phone)).data.accepted);
+ assert.equal((await view()).phase,'CLOSED');
+ assert.equal((await req('/api/room/'+live.data.code+'/snapshot?role=display',undefined,auth)).data.count,0);
+});

@@ -35,6 +35,7 @@ function login(){
 }
 async function launch(){
   const [page,code]=route;
+  if(page==='test')return trial.launch(code);
   if(page==='host')return hostHome();
   if(page==='join'){
     try{

@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import {demoBank} from './demo-bank.mjs';
 const root=new URL('../',import.meta.url);
 const assets={};
-const scripts=['program','studio-home','studio','show','sync','start','host','board','app'];
-const styles=['studio-home','presentation','styles','experience','board','quiz-controls','pitch'];
+const scripts=['trial','program','studio-home','studio','show','sync','start','host','board','app'];
+const styles=['trial','studio-home','presentation','styles','experience','board','quiz-controls','pitch'];
 const assetsList=[['index.html','text/html; charset=utf-8'],
   ...scripts.map(f=>[f+'.js','text/javascript; charset=utf-8']),
   ...styles.map(f=>[f+'.css','text/css; charset=utf-8'])];

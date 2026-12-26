@@ -24,3 +24,9 @@ Op verzoek is de oorspronkelijke donkere stijl teruggezet. Stemstatus, automatis
 Schermduplicatie is de standaard. Eén bediening gebruikt uitsluitend de tv-gegevens. De server houdt het goede antwoord achter tot de onthulling en controleert afzonderlijk de rechten voor elke opdracht. De laatste geldige stem sluit de vraag binnen dezelfde opslagbewerking. De quizmaster behoudt de regie over onthullingen en pauzes.
 
 Het actieve scherm meldt het video-einde met een unieke afspeelbeurt. Bij uitval van beide VAR-versies zoekt de lokale reserve altijd naar het oorspronkelijke bestand. Oefenen is een aparte ruimte zonder spelers. Het offline noodpakket bevat privégegevens en wordt alleen buiten het project gegenereerd. Het gebruikt een papieren scoreformulier.
+
+## 0.6.0 Testavond via privékoppeling
+
+Het delen van een test mag geen quizmasterwachtwoord vereisen. De organisator maakt een ondertekende uitnodiging van 30 dagen. De browser wisselt het fragment in voor een HttpOnly-cookie waarmee hij testkamers kan aanmaken. De tweede cookie is gebonden aan de spelcode en biedt uitsluitend bediening, de presentatieweergave en resultaten van die eigen test. De server bewaart alleen de vijf testvragen in die kamer. Reguliere spelers en testspelers hebben afzonderlijke snelkoppelingen in de browser.
+
+De vijf fictieve deelnemers krijgen bij het openen een keuze zonder de goede optie te raadplegen. Bij terugspringen verwijdert de spelkern alleen teststemmen vanaf de bestemming. Elk bezoek aan een vraag heeft een eigen volgnummer voor de stem, knoppen en media. Dat voorkomt dubbeltellen door vertraagde berichten.

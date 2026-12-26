@@ -130,3 +130,7 @@ Herstel op verzoek het donkere stadionthema van 0.3.0 voor alle schermen. Behoud
 
 ## 0.5.0 Studio
 Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de display-projectie en host-geautoriseerde acties. De normale route door de avond bestaat uit intro, start, 50 vragen, tussenstand en pauze na vraag 30 en eindstand. De presentatie onthult alleen op verzoek. Studio sluit na de laatste stem of de deadline. De presentatie opent de stemmen na de aanloop en staat VAR-onthulling pas na de afloop toe. Oefenen gebruikt een afgeschermde, aparte sessie met vrije vraagkeuze. Bestaande kamers en aparte regie blijven bruikbaar. Zie het goedgekeurde implementatieplan van 26 december 2026.
+
+## 0.6.0 Testavond zonder wachtwoord
+
+Een privékoppeling opent /test zonder quizmasterlogin. De uitnodiging geeft alleen toegang tot het maken van een nieuwe testavond, met eigen presentatierechten per kamer. De echte Studio, de vijftig vragen buiten het testprogramma en de bestaande sessies blijven afgeschermd. Een test heeft een eigen QR-code, fictieve deelnemers, echte mobiele stemmen, intro, vraag 1, 6, 30, tussenstand, pauze, VAR 41 en 50 en eindstand. De presentator kan naar elk van de vijf vragen springen en testpunten worden bij teruggaan vanaf die vraag opnieuw opgebouwd. Apparaatopslag voor de test blijft apart van echte spelcodes. Het einde mag nooit naar een inlogformulier leiden.

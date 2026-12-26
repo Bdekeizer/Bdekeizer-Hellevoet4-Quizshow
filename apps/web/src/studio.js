@@ -7,7 +7,7 @@ const studio=(()=>{
   const el=id=>document.getElementById(id);
   const extended=()=>!!screen&&!screen.closed;
   const targetScreen=()=>role==='display'&&!active&&location.hash==='#screen'&&window.opener;
-  const stamp=()=>[room,state?.phase,state?.question?.id,state?.currentMediaId].join('|');
+  const stamp=()=>[room,state?.phase,state?.question?.id,state?.currentMediaId,state?.trialTurn].join('|');
   const durationKey=()=> 'h4-duration-'+room;
   function setDuration(value){
     seconds=[0,15,30,45,60].includes(value)?value:30;
@@ -28,19 +28,20 @@ const studio=(()=>{
   async function enter(code,short=false){
     if(!/^[A-F0-9]{10}$/.test(code))throw Error('Ongeldige spelcode.');
     const view=await api('/api/room/'+code+'/snapshot?role=display');
+    if(route[0]==='test'&&!view.trial)throw Object.assign(Error('Dit is geen testspel.'),{status:403});
     if(!view.studio){
       if(confirm('Dit spel heeft een apart regiescherm met de juiste antwoorden. Staat de tv op een ander scherm?'))startRoom(code,'host');
       return;
     }
     active=true;
-    rememberRoom(view.practice?'practice':'host',code);
+    rememberRoom(view.trial?'trial':view.practice?'practice':'host',code);
     room=code;
     shortTour=view.practice&&short;
     try{if(view.practice&&localStorage.getItem('h4-short-room')===code)shortTour=true}catch{}
     let duration=null;
     try{duration=localStorage.getItem(durationKey())}catch{}
     setDuration(duration===null?(view.practice?0:30):Number(duration));
-    history.replaceState(null,'','/host?present='+code);
+    history.replaceState(null,'',view.trial?'/test/'+code:'/host?present='+code);
     document.body.classList.add('studio-live');
     startRoom(code,'display');
   }
@@ -53,7 +54,7 @@ const studio=(()=>{
   }
   function home(){
     stop();roomSync.stop();show.release();stopBoard();
-    location.replace('/host');
+    location.replace(state?.trial?'/test':'/host');
   }
   // An HTTP acknowledgement can race the live update. Wait for the accepted
   // revision before accepting another keyboard/mouse transition.
@@ -93,7 +94,7 @@ const studio=(()=>{
   function command(type,extra={}){
     if(!state||!active||inFlight)return;
     const data={type,commandId:crypto.randomUUID(),expectedPhase:state.phase,
-      questionId:state.question?.id??null,seconds:seconds||null,...extra};
+      questionId:state.question?.id??null,trialTurn:state.trialTurn,seconds:seconds||null,...extra};
     if(['START','NEXT','JUMP'].includes(type))data.autoOpen=true;
     return submit(data);
   }
@@ -211,13 +212,14 @@ const studio=(()=>{
     if(changed)btn.textContent=a.label;
     btn.disabled=!a.action;
     el('more').disabled=!!inFlight;
-    el('practiceFlag').hidden=!state.practice;
-    el('practiceFlag').textContent=shortTour?'Korte oefenronde':'Oefenen';
+    el('practiceFlag').hidden=!state.practice&&!state.trial;
+    el('practiceFlag').textContent=state.trial?'Testavond':shortTour?'Korte oefenronde':'Oefenen';
     const video=state.phase==='MEDIA'||state.phase==='OUTCOME';
     el('liveHint').textContent=extended()&&remoteStatus?remoteStatus:
+      state.phase==='LOBBY'&&state.trial?'Scan de QR-code of start zonder telefoon':
       state.phase==='LOBBY'?(state.practice?'Oefen zonder deelnemers':state.count+(state.count===1?' speler':' spelers')) :
       state.phase==='OPEN'?state.voteCount+' / '+state.count+' antwoorden':video?'R  ·  Herhaal video':
-      state.phase==='BREAK'?'Hierna: voetbalkennis':state.phase==='FINISHED'?'Eindstand':
+      state.phase==='BREAK'?(state.trial?'Druk op spatie om verder te gaan':'Hierna: voetbalkennis'):state.phase==='FINISHED'?'Eindstand':
       'Vraag '+state.question.ordinal+' / 50';
     el('studioBar').classList.toggle('can-advance',!!a.action);
     if(changed)touch();
@@ -251,7 +253,10 @@ const studio=(()=>{
     const video=!!state.question?.media&&phase!=='STANDINGS'||phase==='BREAK'||phase==='FINISHED'||intro;
     const practice=state.practice?
       '<form class="jump"><label for="jumpOrdinal">Oefen vraag</label><input id="jumpOrdinal" type="number" min="1" max="50" required value="'+(state.question?.ordinal||1)+'">'+button('jumpPractice','Ga naar vraag')+'</form>':'';
-    const d=dialog('Presentatie',practice+'<div class="stage-options">'+
+    const shortcuts=state.trial?'<section class="trial-skip"><h3>Ga naar een testvraag</h3>'+
+      '<div>'+[1,6,30,41,50].map(n=>'<button data-trial-jump="'+n+'">'+n+'</button>').join('')+'</div>'+
+      '<p>Bij teruggaan speel je vanaf die vraag opnieuw. Eerdere punten blijven staan.</p></section>':'';
+    const d=dialog(state.trial?'Testavond':'Presentatie',shortcuts+practice+'<div class="stage-options">'+
       (phase==='LOBBY'?(!state.introDone?button('skipIntro','Intro overslaan'):button('restartIntro','Intro opnieuw')):'')+
       (voting?button('pauseVote',phase==='OPEN'?'Pauzeer timer':'Hervat timer')+button('earlyClose','Sluit antwoorden'):'')+
       (video?button('repeatVideo','Herhaal video')+(!voting?button('stopVideo','Pauzeer / speel af'):''):'')+
@@ -263,11 +268,14 @@ const studio=(()=>{
       (phase==='LOBBY'&&!state.practice?button('managePlayers','Deelnemers'):'')+
       (!state.practice?'<a class="stage-link" href="/api/room/'+room+'/results" download>Download scores</a>':'')+
       (phase==='REVEALED'&&!state.result.void?button('cancelQuestion','Vraag ongeldig maken'):'')+
-      button('toStudio','Terug naar Studio')+'</div>'+
+      button('toStudio',state.trial?'Terug naar de test':'Terug naar Studio')+'</div>'+
       '<label class="choose-time">Antwoordtijd volgende vragen<select id="stageDuration">'+
       [0,15,30,45,60].map(n=>'<option value="'+n+'" '+(n===seconds?'selected':'')+'>'+(n?n+' sec':'Geen timer')+'</option>').join('')+'</select></label>'+
       show.tools()+'<p class="shortcuts">Spatie · Verder &nbsp; P · Pauze &nbsp; R · Herhaal &nbsp; Q · QR-code &nbsp; F · Volledig scherm</p>');
     function bind(id,fn){if(el(id))el(id).onclick=()=>{d.close();fn()}}
+    d.querySelectorAll('[data-trial-jump]').forEach(button=>button.onclick=()=>{
+      d.close();command('JUMP',{ordinal:Number(button.dataset.trialJump)});
+    });
     if(state.practice)d.querySelector('form').onsubmit=e=>{
       e.preventDefault();const ordinal=Number(el('jumpOrdinal').value);
       shortTour=false;
@@ -289,7 +297,7 @@ const studio=(()=>{
       const {players}=await api('/api/room/'+room+'/roster');
       if(!active||state.phase!=='LOBBY')return;
       const d=dialog('Deelnemers','<div class="stage-options">'+players.map(p=>'<button data-drop="'+esc(p.id)+'">'+esc(p.name)+' ×</button>').join('')+
-        '</div><p class="muted">'+(players.length?'Kies een naam om die te verwijderen.':'Nog geen deelnemers.')+'</p>'+
+        '</div><p class="muted">'+(players.length?'Kies een naam om die te verwijderen.':state.trial?'Er spelen alleen fictieve spelers mee.':'Nog geen deelnemers.')+'</p>'+
         '<div class="stage-options"><button id="copyPlayerLink">Kopieer spelerslink</button>'+
         '<a class="stage-link" href="/join/'+room+'" target="_blank" rel="noopener">Open als speler</a></div>');
       d.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{
