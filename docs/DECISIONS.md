@@ -25,6 +25,10 @@ Schermduplicatie is de standaard. Eén bediening gebruikt uitsluitend de tv-gege
 
 Het actieve scherm meldt het video-einde met een unieke afspeelbeurt. Bij uitval van beide VAR-versies zoekt de lokale reserve altijd naar het oorspronkelijke bestand. Oefenen is een aparte ruimte zonder spelers. Het offline noodpakket bevat privégegevens en wordt alleen buiten het project gegenereerd. Het gebruikt een papieren scoreformulier.
 
+### Presenteren op één scherm
+
+Nieuwe Studio-spellen en testavonden bewaren de keuze voor het mobiele stemscherm bij het aanmaken van het spel. Bestaande spellen en de aparte regie behouden hun oorspronkelijke weergave. De vragen en films zijn voor het centrale scherm. Op de telefoon staan de letters en de volledige antwoordteksten. De server stuurt alleen de nodige vraaggegevens en weigert videoverzoeken van deze spelers. De spelcode blijft tekst om voorloopnullen te behouden. Alleen nieuw aangemaakte codes bestaan altijd uit tien cijfers.
+
 ## 0.6.0 Testavond via privékoppeling
 
 Het delen van een test mag geen quizmasterwachtwoord vereisen. De organisator maakt een ondertekende uitnodiging van 30 dagen. De browser wisselt het fragment in voor een HttpOnly-cookie waarmee hij testkamers kan aanmaken. De tweede cookie is gebonden aan de spelcode en biedt uitsluitend bediening, de presentatieweergave en resultaten van die eigen test. De server bewaart alleen de vijf testvragen in die kamer. Reguliere spelers en testspelers hebben afzonderlijke snelkoppelingen in de browser.

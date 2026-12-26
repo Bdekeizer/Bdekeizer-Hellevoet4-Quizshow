@@ -242,7 +242,7 @@ const studio=(()=>{
     const open=state.phase==='LOBBY';
     dialog(open?'Scan en speel mee':'Opnieuw verbinden',
       '<div class="qr"><img alt="Spelerslink" src="/api/room/'+room+'/qr"></div>'+
-      '<p class="qr-note">Spelcode <b>'+room+'</b></p>'+
+      '<p class="qr-note">'+esc(location.host)+'<br>Spelcode <b>'+displayCode(room)+'</b></p>'+
       (open?'':'<p class="muted">Gebruik dezelfde browser als bij het aanmelden. De inschrijving is gesloten.</p>'));
   }
   function menu(){

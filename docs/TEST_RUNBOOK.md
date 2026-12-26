@@ -42,6 +42,12 @@
 3. Gebruik een nieuwe sessie voor de avond. Kies Start quizavond, toon de QR-code en laat de aanwezigen aansluiten. Eén quizmaster bedient spatie, een tweede leest voor en de derde controleert het aantal stemmen en de stand. Start de intro en daarna vraag 1. De laatste stem of de deadline sluit de vraag. Spatie onthult. VAR vraagt een extra druk voor de afloop. Exporteer na vraag 10, 30, 40 en 50. Vraag 30 gaat via de tussenstand naar de pauze.
 4. Oefen het noodpakket zonder internet. Controleer dat de presentatie de juiste vraag opent met het nummer en Enter. Print één blanco antwoordblad per speler.
 
+### Eén groot scherm en twee telefoons
+
+Open Studio en kies **Start quizavond**. Controleer het webadres en tien cijfers op de tv. Laat één telefoon de QR-code scannen en de andere de code handmatig invoeren. Gebruik twee verschillende namen. Controleer op de presentatie twee deelnemers en start de intro en vraag 1. Dezelfde gekleurde antwoordknoppen moeten op beide telefoons staan, met letters en tekst. Controleer dat de vraag en de film uitsluitend op het grote scherm staan. Stem op telefoon 1, scan opnieuw in dezelfde browser en controleer de bevestiging. Stem op telefoon 2 en controleer dat de vraag sluit. Onthul pas daarna het antwoord en controleer de individuele punten. Herhaal met een kijkvraag en VAR.
+
+Voer lokaal met de demo of een besloten proefversie ook `python3 tests/one_screen_browser.py` uit. Deze controle gebruikt de QR-bestemming en het invoerveld. Test de daadwerkelijke scan ook op locatie.
+
 ## 5. Noodprocedure
 1. Bij enkele disconnects: laat spelers reconnecten met dezelfde nickname/sessie, geen nieuwe participant. Pauzeer timer.
 2. Bij host refresh: herlogin indien nodig, laad roomsnapshot, controleer actieve vraag en counts.

@@ -1,5 +1,11 @@
 # Implementatiestatus • 26 december 2026
 
+## Proef met één groot scherm en individuele telefoons
+
+- In Studio en de testavond krijgt elk nieuw spel een code van tien cijfers. Vanaf de QR-link en de handmatige invoer komen deelnemers bij dezelfde naamkeuze. Na de start verschijnt de vraag met de beelden op het grote scherm. De telefoon toont de antwoordopties, ontvangstbevestiging en eigen punten.
+- Met synthetische testgegevens slaagden 42 unittests en 10 integratietests, waaronder twee simulaties met 30 spelers en 50 vragen. In Chromium speelden twee onafhankelijke telefoonprofielen mee op één presentatiescherm. Opnieuw openen van de spelerslink behield de stem. De QR-code werd uit de gerenderde lobby gedecodeerd op 1280 × 720, 1366 × 768 en 1920 × 1080.
+- De volledige Studio-proef doorliep 114 acties, 50 stemmen en 23 vraagfragmenten. In de korte testavond vroeg de telefoon geen MP4 aan, ook bij VAR en de pauze. De aparte regie, mobiele proef op drie formaten, verbindingsherstel en lokale reserve slaagden eveneens. Getest in lokale browsers met testbeelden. De fysieke tv, telefoons en wifi op locatie moeten nog samen worden getest. Geen productiepublicatie.
+
 ## Release 0.7.0
 
 Videostudio voegt een lokale browsereditor met download, een uitwisselbaar recept en een lokale FFmpeg-export toe. De speler gebruikt dezelfde scènegrenzen in de online quiz en in nieuw gegenereerde offline presentaties. De bestaande videobestanden en spelregels zijn ongewijzigd.
