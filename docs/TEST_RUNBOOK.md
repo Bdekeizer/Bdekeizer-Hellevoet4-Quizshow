@@ -57,4 +57,4 @@ Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Te
 4. De lokale test `tests/reliability_browser.py` gebruikt aparte browsercontexten voor de rollen. Test voor de avond daarnaast op fysieke telefoons, op het netwerk ter plaatse en met de echte geluidsinstallatie.
 
 ## Repetitie 0.4.0
-Test **Open als speler** op dezelfde laptop als de host. Start de quiz met **Tekstvragen direct openen** aangevinkt, klik een antwoord en controleer de bevestiging. Gebruik Enter op een gefocuste knop bij de volgende vraag. Zet automatisch openen tijdelijk uit en controleer de handmatige fase. Controleer fotoregen en het lichte thema op tv en mobiel.
+Test **Open als speler** op dezelfde laptop als de host. Start de quiz met **Tekstvragen direct openen** aangevinkt, klik een antwoord en controleer de bevestiging. Gebruik Enter op een gefocuste knop bij de volgende vraag. Zet automatisch openen tijdelijk uit en controleer de handmatige fase. Controleer fotoregen en het donkere thema op tv en mobiel.

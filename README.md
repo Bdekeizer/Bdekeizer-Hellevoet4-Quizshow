@@ -32,7 +32,7 @@ Optionele browsertest met Python Playwright, Chromium en de private build. Start
 
 ## Projectindeling
 
-- `apps/web/src/app.js` toont vragen en resultaten. `start.js` verzorgt instappen, `host.js` de bediening, `sync.js` het verbindingsherstel, `board.js` het klassement en `show.js` de videospeler, lokale reserve en het album. `light.css` bevat de lichte clubstijl. Persoonlijke foto’s zijn alleen zichtbaar binnen een geldige quizlobby of sessie.
+- `apps/web/src/app.js` toont vragen en resultaten. `start.js` verzorgt instappen, `host.js` de bediening, `sync.js` het verbindingsherstel, `board.js` het klassement en `show.js` de videospeler, lokale reserve en het album. `pitch.css` bevat de openbare stadionachtergrond; `quiz-controls.css` bevat extra stem- en fotolayouts binnen het donkere clubthema. Persoonlijke foto’s zijn alleen zichtbaar binnen een geldige quizlobby of sessie.
 - `apps/worker/src/` bevat de router, sessies, persistente spelkamers en toegangscontrole voor mediaverzoeken.
 - `packages/game/engine.js` beheert spelregels, fases, stemmen en publieke weergave.
 - `scripts/` bevat de build, mediacontrole en lokale adapter. `tests/` bevat de regressietests.

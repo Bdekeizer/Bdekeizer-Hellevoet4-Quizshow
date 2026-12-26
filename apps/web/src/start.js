@@ -1,8 +1,9 @@
 'use strict';
 function matchnight(content){
-  app.innerHTML=shell('<div class="entry-layout"><section class="hero entry">'+content+
-    '</section><aside class="club-poster" aria-hidden="true"><div class="poster-mark">H<span>4</span></div>'+
-    '<div class="poster-label">HELLEVOET<br>QUIZSHOW</div><div class="poster-date">8 JANUARI / MALMEDY</div></aside></div>','matchnight');
+  if(!document.querySelector('link[href="/pitch.css"]')){
+    const link=document.createElement('link');link.rel='stylesheet';link.href='/pitch.css';document.head.append(link);
+  }
+  app.innerHTML=shell('<section class="hero entry">'+content+'</section>','matchnight');
 }
 function landing(){
   matchnight('<p class="eyebrow">De grote voetbalkampquiz</p>'+

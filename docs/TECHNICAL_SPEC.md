@@ -124,3 +124,6 @@ De paragrafen hierboven over de oorspronkelijk beoogde stack, uitsluitend lokale
 
 ## Individuele deelname (0.4.1)
 De kampquiz gebruikt uitsluitend individuele deelname voor nieuwe sessies. Het invoerveld heet Jouw naam, met een persoonsnaam als voorbeeld. De host maakt direct een individuele sessie aan. De bestaande teammodus in het protocol blijft voor compatibiliteit met oudere sessies behouden.
+
+## Vormgeving 0.4.2
+Herstel op verzoek het donkere stadionthema van 0.3.0 voor alle schermen. Behoud de nieuwe fotolobby, desktopfoto's, stemstatus, automatisch openen en individuele deelname. De stadionachtergrond blijft een openbare illustratie zonder privébeelden.
