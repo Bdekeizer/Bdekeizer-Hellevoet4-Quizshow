@@ -12,6 +12,7 @@ with sync_playwright() as pw:
     host.fill('#pw',os.getenv('HOST_KEY','local-test-only'))
     host.click('#loginForm button');host.wait_for_selector('#create')
     assert host.locator('#mode').count()==0
+    assert host.evaluate("getComputedStyle(document.documentElement).colorScheme")=='dark'
     host.click('#create')
     assert host.is_checked('#autoOpen')
     host.select_option('#duration','0')
@@ -19,6 +20,7 @@ with sync_playwright() as pw:
         host.click('.player-test')
     player=popup.value
     assert player.locator('label[for=name]').inner_text()=='Jouw naam'
+    assert player.evaluate("getComputedStyle(document.documentElement).colorScheme")=='dark'
     assert player.locator('#name').get_attribute('placeholder')=='Bijv. Bram'
     player.fill('#name','Test laptop');player.click('#nameForm button');player.wait_for_selector('.waiting')
     host.click('[data-command=START]')

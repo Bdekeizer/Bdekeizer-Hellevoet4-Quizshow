@@ -1,0 +1,28 @@
+/* Interaction/layout improvements on the original dark club theme. */
+.auto-open{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.95rem;font-weight:650}
+.auto-open input{accent-color:var(--red);width:19px;height:19px;flex:none}
+.player-test{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#203c60;border:1px solid #6f91c1;border-radius:10px;font-weight:750;margin:0 8px 8px 0;color:#e3efff}
+.lobby-team{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.lobby-team img{height:clamp(90px,19vh,200px);object-fit:cover;object-position:center;border:4px solid #fff9ec;box-shadow:0 4px 12px #02081477}
+.lobby-team img:last-child{object-fit:contain;background:#0d192e}
+.invite h1{font-size:clamp(42px,min(7.5vw,10vh),88px);margin:10px 0 15px}
+.invite .metric{margin:8px 0}
+.invite .game-code{margin:10px 0}
+.vote-state{font-size:.92rem;font-weight:800;line-height:1.25;color:var(--muted);margin:7px 0 8px}
+.vote-state.ready,.vote-state.voted{color:var(--green)}
+.answer:enabled{border-width:2px;box-shadow:0 3px 0 color-mix(in srgb,var(--tag) 45%,transparent)}
+.answer:enabled:hover{background:#233f61;border-color:#aec6f5}
+.answer:enabled:active{transform:translateY(2px);box-shadow:none}
+@media(min-width:1000px) and (min-height:550px){
+  .play.in-game{max-width:1160px}
+  .play .with-photo.phase-OPEN .field,.play .with-photo.phase-MEDIA .field,.play .with-photo.phase-REVEALED .field{display:grid;grid-template-columns:minmax(0,32fr) minmax(0,68fr);gap:28px;align-items:center}
+  .play .with-photo.phase-OPEN #visual,.play .with-photo.phase-MEDIA #visual{display:block}
+  .play .with-photo #picture img{width:100%;max-height:42svh;object-fit:contain;border:5px solid #fff9ec;box-shadow:0 6px 24px #050c1990}
+}
+@media(max-width:700px){
+  .lobby-team{gap:6px;margin-top:8px}
+  .lobby-team img{height:85px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .vote-state{font-size:.8rem;margin:3px 0 4px}
+}

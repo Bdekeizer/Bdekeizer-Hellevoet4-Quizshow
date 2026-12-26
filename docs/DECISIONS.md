@@ -15,3 +15,6 @@ Tekstvragen openen standaard direct bij Start en Volgende. De quizmaster kan dit
 
 ## Individuele deelname 0.4.1
 Nieuwe sessies starten individueel, zonder teamkeuze in het dashboard. Het deelnemerformulier vraagt alleen om een naam. Bestaande sessies blijven behoudend compatibel.
+
+## Donkere vormgeving 0.4.2
+Op verzoek is de oorspronkelijke donkere stijl teruggezet. Stemstatus, automatische tekstvragen, grotere foto’s en individuele aanmelding blijven behouden.
