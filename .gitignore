@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars*
+private-content/
+private-media/
+exports/
+playwright-report/
+test-results/
+coverage/
+*.sqlite*
+apps/worker/src/ui-assets.js
+apps/worker/src/private-bank.js

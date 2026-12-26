@@ -1,0 +1,100 @@
+# Technische specificatie
+
+## 1. Systeemgrenzen
+
+```
+TV (read-only) ──┐
+Telefoons ───────┼── HTTPS / WSS ── Cloudflare Worker ── Durable Object per room
+Host ────────────┘                       │                     │
+                                         static UI             SQLite
+                                         /media gated          private quiz snapshot
+```
+
+Eén origin (Worker plus Vite assets) aanbevolen. Geen state in de React-app als bron van waarheid. Durable Object serialiseert room-commands; persistente transacties waar meerdere writes logisch samen horen. Hibernatable sockets krijgen role/participant/session metadata via attachment, opnieuw valideren op acties. Read-only display heeft een aparte capability. Publieke statische frontend bevat uitsluitend UI/protocol, geen inhoudelijke quizbank.
+
+Voorgestelde Cloudflare-config: binding ROOM -> QuizRoom, migration v1 met new_sqlite_classes, assets directory apps/web/dist, server-first routes /api/* en /media/*, SPA navigation fallback alleen voor frontend. Controleer actuele Wrangler schema en buildspec bij bootstrap, pin versies. Secrets via wrangler secret; nooit hardcoded. Staging en productie afzonderlijke names/namespaces. Activeer minimale redacted logs, geen user-content logging.
+
+## 2. State machine
+
+| Phase | Hostacties | Speler |
+|---|---|---|
+| LOBBY | intro/start, join lock, kick | join |
+| MEDIA | afspelen, open answers | wacht, video op TV |
+| OPEN | pauze, close | exact één stem binnen deadline |
+| PAUSED | resume, close | wacht |
+| CLOSED | reveal | wacht |
+| REVEALED | next/standings, void | ziet eigen score en juist antwoord |
+| STANDINGS | next/break | ranking |
+| BREAK | resume next | pauze |
+| FINISHED | export | podium |
+
+Intro en rondetitel zijn presentatiestatussen; ze veranderen geen score. Een vraag kan pas scoren bij reveal (of deterministisch berekend op reeds gesloten stemmen). Automatisch sluiten via DO alarm + check bij elke submit/open/snapshot. Bij alarm-retry state check. Deadline is epoch milliseconden of null bij geen timer. Pauze bevriest resterende tijd, stem niet mogelijk. Resume berekent nieuw deadline vanaf server-time. Vote exact op deadline is te laat. Bij refresh ontvangt client serverNow en deadline, volgt lokale countdown, geen polling per seconde. Voor alle state changes: expected revision, event sequence en commandId. Na reveal nooit opnieuw dezelfde vraag openen; eventuele nieuwe contentversie alleen nieuwe room.
+
+Scoring: +100 correct, +0 fout/geen antwoord. Score = som van revealed, niet-void vragen. Tiebreak optionele apart gelockte vraag zonder reguliere score; gedeelde ranking als die ontbreekt. Scorecorrectie via void met audit, herbereken score, geen handmatige puntenedit.
+
+## 3. Datamodel (SQLite per room)
+- room: id, code, quiz_version, phase, mode, current_question_id, revision, deadline_ms, remaining_ms, join_locked, timestamps.
+- participant: id, nickname, normalized_name, status, token_hash, joined_at; UNIQUE normalized_name binnen room. Team = participant; geen meerdere antwoordgevers.
+- question: id, ordinal, round_id, intro, prompt, options JSON, correct_option, explanation, media_id, timer_seconds; privé snapshot.
+- vote: participant_id, question_id, option_id, server_received_at, command_id; PK(participant_id,question_id), uniek command_id per actor.
+- question_result: question_id, revealed_at, voided_at, reason; scores deterministisch uit votes + result afleidbaar. Cache optioneel, atomair bijgewerkt.
+- command_result: actor_id, command_id, request_hash, response, created_at; replay geeft eerdere response, gewijzigde payload bij zelfde ID conflict.
+- event: sequence, type, public_payload (alleen allowlist), host audit payload apart, timestamp. Retentie beperkt; reconnect gebruikt snapshot.
+- schema migration: version tracking via eigen tabel; initialisatie in blockConcurrencyWhile, testen bij elke migratie.
+
+Geen opslag per tick. Parameterized SQL. Verwerk stem en command-result atomair. Persist state voor broadcast, stuur ack pas na commit. Als broadcast faalt, snapshot blijft beschikbaar.
+
+## 4. Inhoud
+Versiebeheer aan de hand van bronrevision en hash. Private quiz JSON bijvoorbeeld:
+```json
+{
+  "schemaVersion": 1,
+  "quizId": "malmedy-2027",
+  "sourceRevision": "verified-revision",
+  "rounds": [
+    {"id":"r1","title":"Foute humor","questionIds":["q01"]}
+  ],
+  "questions": [
+    {
+      "id":"q01","ordinal":1,"roundId":"r1","intro":"Voorbeeld","prompt":"Demo?",
+      "options":[{"id":"A","label":"Ja"},{"id":"B","label":"Nee"}],
+      "correctOptionId":"A","timerSeconds":30,"mediaIds":[]
+    }
+  ]
+}
+```
+Dit is dummy data; importeer geen demo als live quiz. Schema vereist 50 unieke ids/nummers, correcte rondetoewijzing, unieke opties, juiste optie aanwezig. Manifest: mediaId, filename, contentType, bytes, sha256, questionIds, access, permissionStatus en approvedVersion. Geen inhoudelijke wijzigingen zonder Bram; diff per vraag. Google Doc is alleen importbron, geen runtime dependency; handmatig goedgekeurde snapshot bij room-create. Oude content en media privé behouden voor rollback.
+
+## 5. HTTP / WS contract (te implementeren)
+
+| Route | Autorisatie | Doel |
+|---|---|---|
+| POST /api/host/login | secret + rate limit, same-origin | hostcookie |
+| POST /api/host/rooms | host + CSRF | room aanmaken; quizversie + modus |
+| POST /api/rooms/:code/join | invitecode + rate limit | id, nickname/team, participantcookie |
+| GET /api/rooms/:code/snapshot | participant/display/host met roomrechten | role-specific snapshot |
+| GET /api/rooms/:code/ws | role cookie/capability + Origin | live updates |
+| POST /api/rooms/:code/votes | participant | validated vote |
+| POST /api/host/rooms/:code/commands | host + CSRF | state transitions |
+| GET /api/host/rooms/:code/results.csv | host | score export |
+| GET /media/:id | geautoriseerde rol + room/phase | media (geen publieke antwoordclips) |
+
+Schermkoppeling: host genereert kortlevende eenmalige display-pairing code; display wisselt in voor read-only HttpOnly cookie. Niet via URL persistent token verspreiden. Game code is willekeurig 6–8 tekens en rate-limited; lobby wordt op start gelockt, reconnect blijft mogelijk. Alle muterende API's server-side role checks; ws uitsluitend authenticated broadcasts in v1, writes via HTTP, voorkomt dubbel transport en vereenvoudigt retry. Bij API verzoek: HTTPS, WSS, geen permissive CORS; same-origin/CSRF. `Cache-Control: no-store` op snapshot, auth, privécontent en resultaten. Unknown route deny. Rate-limit host-login, join, votes; max payloadlengte, nickname 2–24 tekens en room capacity 30+ test. Nooit tokens loggen.
+
+Vote voorbeeld: `{questionId:"q14", optionId:"C", commandId:"uuid"}`.
+Host command: `{type:"OPEN", commandId:"uuid", expectedRevision:42, questionId:"q14", durationMs:30000}`.
+Response: `{accepted:true, revision:43}`, of fout met code `NOT_AUTHORIZED | INVALID_INPUT | ROOM_LOCKED | WRONG_PHASE | WRONG_QUESTION | LATE | ALREADY_VOTED | REVISION_CONFLICT`. Idempotente replay met zelfde command/payload retourneert origineel. Zelfde commandId met afwijkende payload conflict. Host votes niet mogelijk.
+WS: `{v:1,type:"snapshot",seq:43,serverNow:...,data:{...}}`. Full snapshot bij join/reconnect, vervolgens versioned event/snapshot. Clients negeren oudere seq; bij gap nieuwe snapshot. Exponential backoff met jitter; UI toont reconnect status. Geen score of answer key in client vóór reveal. Publieke snapshot allowlist: phase, vraagnummer, ronde, prompt, opties, deadline, ontvangen aantal (geen individuele keuze), eigen stembevestiging. Na reveal juist antwoord, eigen resultaat, geaggregeerde verdeling; ranking alleen op hostactie. Host snapshot apart. Deel nooit host-only data in algemene broadcast.
+
+## 6. UI details
+- /join/:code en /play: nickname input, status, opties als grote tekstknoppen, bevestiging (geen mogelijkheid wijzigen), persoonlijk resultaat. Geen snelheidspunten.
+- /display: fullscreen lobby QR + handmatige URL/code, 16:9 safe margins, leesbaarheid op afstand, intro/video en vraag los, live count, pause/leaderboard/podium. TV niet nodig voor deelname maar wel voor media. Geen geluid op mobiel.
+- /host: current/next preview, private answer, timer slider/presets, media controls, verbonden count en votes count, keyboard shortcuts met focus guard, prevent double action, bevestiging destructieve acties. Fullscreen TV via tweede browservenster. Media preflight en lokaal alternatief. Start/lock/end/void alleen met confirmation waar risico.
+- Eigen stijltokens: dark navy #101C35, clubrood #C42D40, blauw #2A5598, wit #F8FAFC. Antwoordkaarten met duidelijke letter en tekst, geen gekopieerde Kahoot-visuals. Contrast WCAG AA, grote hit targets, reduced motion. Gebruik alleen goedgekeurde foto's en media.
+- Geen muziek toevoegen zonder toestemming/rechten; media los van scorelogica.
+
+## 7. Uitvoering
+Begin met bestaande domeinkern als voorbeeld; maak formele runtime schemas en tests voordat de API gebouwd wordt. Voeg vervolgens echte repository interface en DO adapter toe. De meegeleverde module is opzettelijk beperkt tot één vraag, niet een productie-room. Autorisatie, transacties, opslag, volledige FSM en transport behoren tot F1/F2. Zie IMPLEMENTATIEPLAN.
+
+## 8. Hosting en betrouwbaarheid
+Gebruik Cloudflare Free met SQLite DO en WebSocket Hibernation; 30 × 50 = maximaal 1.500 reguliere stemmen, overhead voor join/reconnect/commands. Bepaal quota inclusief overig accountverbruik en previewtests. Gebruik geen continue polling. Statische bestanden via Worker assets/Pages; grote media niet in publieke bundle. Cloudflare Pages assetlimiet 25 MiB per bestand, dus centrale videoplayback lokaal of geautoriseerde passende opslag. R2 heeft aparte quota/voorwaarden. Voor productie: test staging op echte Cloudflare-runtime, verify binding/migrations/secrets, rollback vorige deployment + backward-compatible schema, geen deploy tijdens quiz.
