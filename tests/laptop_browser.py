@@ -10,12 +10,16 @@ with sync_playwright() as pw:
     host=ctx.new_page()
     host.goto(base+'/host')
     host.fill('#pw',os.getenv('HOST_KEY','local-test-only'))
-    host.click('#loginForm button');host.click('#create')
+    host.click('#loginForm button');host.wait_for_selector('#create')
+    assert host.locator('#mode').count()==0
+    host.click('#create')
     assert host.is_checked('#autoOpen')
     host.select_option('#duration','0')
     with ctx.expect_page() as popup:
         host.click('.player-test')
     player=popup.value
+    assert player.locator('label[for=name]').inner_text()=='Jouw naam'
+    assert player.locator('#name').get_attribute('placeholder')=='Bijv. Bram'
     player.fill('#name','Test laptop');player.click('#nameForm button');player.wait_for_selector('.waiting')
     host.click('[data-command=START]')
     player.wait_for_selector('#voteState.ready');player.wait_for_selector('.answer:enabled')

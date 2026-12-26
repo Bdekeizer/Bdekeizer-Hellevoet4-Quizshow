@@ -4,8 +4,8 @@ Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudf
 
 ## De quiz spelen
 
-1. Open op de telefoon of presentatielaptop `/host`, log in en maak een nieuwe spelronde aan. Kies één toestel per speler of per team.
-2. Kies **Andere tv koppelen** als je de quiz op je telefoon bedient. Open de eenmalige tv-link binnen vijf minuten op de presentatielaptop. De tv kan alleen dit spel weergeven en blijft ook na herladen gekoppeld. Op dezelfde laptop werkt ook **Open tv-scherm**. Kies **Volledig scherm**. Laat spelers de QR-code scannen of deel de aparte **Speel mee (test)**-link in het dashboard. Die opent een aparte deelnemerstab, ook op dezelfde laptop.
+1. Open op de telefoon of presentatielaptop `/host`, log in en maak een nieuwe spelronde aan. Iedereen speelt individueel met zijn eigen naam.
+2. Kies **Andere tv koppelen** als je de quiz op je telefoon bedient. Open de eenmalige tv-link binnen vijf minuten op de presentatielaptop. De tv kan alleen dit spel weergeven en blijft ook na herladen gekoppeld. Op dezelfde laptop werkt ook **Open tv-scherm**. Kies **Volledig scherm**. Laat spelers de QR-code scannen of deel de aparte **Open als speler**-link in het dashboard. Die opent een aparte deelnemerstab, ook op dezelfde laptop.
 3. De video's laden vanzelf. Als reserve kun je in de tv-lobby de uitgepakte map van mediapakket v2 selecteren. De tv controleert de inhoud van 25 MP4's. Een oude of verkeerde clip wordt overgeslagen en de online versie wordt gebruikt. Het spel zelf heeft internet nodig.
 4. Met **Start intro** speel je de introductie op de tv af. Bij geblokkeerd geluid verschijnt op de tv de knop **Start intro met geluid**. De tv keert na afloop terug naar de QR-code. **Start quiz** sluit nieuwe inschrijvingen en opent de antwoordknoppen van de eerste tekstvraag direct. Laat **Tekstvragen direct openen** aanstaan, of zet dit uit voor handmatige timing.
 5. Bij 6–8 wordt eerst het hele fragment getoond. **Open antwoorden** maakt de observatievraag en de keuzes zichtbaar. Mobiele spelers kunnen het fragment zelf gedempt bekijken. Gebruik de afspeelknoppen om zo nodig te herhalen.
