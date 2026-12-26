@@ -1,0 +1,48 @@
+# Testplan en draaiboek
+
+## 1. Testmatrix
+| Test | Niveau | Verwacht |
+|---|---|---|
+| Juiste/foute/niet-ingestuurde stem | unit | 100/0/0 |
+| Dubbele stem/replay | unit + integration | eerste stem blijft, geen extra punten |
+| Exact deadline/hostpauze | unit + integration | late stem afgewezen; resume behoudt tijd |
+| Onthullen vóór sluiten/next vóór reveal | unit | geweigerd |
+| Public JSON vóór reveal | unit + E2E | geen correctOptionId, uitleg, antwoordasset of individuele keuze |
+| Hostlogin, CSRF, WS origin, role | integration | unauthorized/forged requests geweigerd |
+| Refresh, restart en hibernation | integration | identiteit, stem, fase, deadline en score blijven |
+| Room isolation | integration | andere room niet toegankelijk |
+| Concurrerende hostcommando's | integration | versieconflict of idempotente replay |
+| 50-vragen import | automated + manual | 50 uniek, 4 rondes, gevalideerde opties, media hashes, inhoudelijk akkoord |
+| Mobiele browser op 360px / iOS Safari / Android Chrome | E2E + echt toestel | geen horizontale scroll; knoppen bereikbaar |
+| TV 1920x1080 | E2E + TV | leesbaar, geen clipping, video/audio/focus goed |
+| Netwerkonderbreking en herverbinden | E2E | snapshot herstelt, geen dubbele stem |
+| Scorecorrectie en CSV | integration + E2E | void trekt punten correct af, ranking consistent |
+| QR | fysiek | echte code scant en opent juiste room |
+| 30 clients × 50 vragen | load (preview) | alle 1500 unieke geldige stemmen blijven aanwezig; geen dubbele scores |
+| Noodpresentatie | offline fysiek | werkt zonder internet incl. alle media en papieren formulieren |
+
+## 2. Belastingsscenario
+30 afzonderlijke sessies, host en display. 50 vragen met bekend deterministic stemprofiel inclusief 20% responses net vóór deadline en een subset na deadline (afgewezen). Losse run 1500 geldige stemmen. Herhaal duplicates, reconnect van 10 clients, 3 host refreshes, tijdelijke socketdisconnect, timerpauze en void. Vergelijk persistente votes, expected scores en alle finale ranking. Meet p50/p95 update latency (doel p95 <1s in gecontroleerde test), fouten, verloren events en quotas. Geen replay tegen productieroom. Bewaar samenvattend bewijs zonder echte namen. Simulatie niet hetzelfde als testen van fysieke wifi.
+
+## 3. Repetitie 5–7 januari
+- [ ] Alle vragen/antwoorden door organisatoren goedgekeurd (bronversie bevroren).
+- [ ] Media correct gemapt en getest, inclusief intro, 3 observatievideo's, 10 VAR-fragmenten en foto's.
+- [ ] Host login, display koppeling, QR, 3 echte telefoons (iOS en Android indien beschikbaar).
+- [ ] Simuleer volledige ronde, inclusief video, timer, reveal, tussenstand en pauze.
+- [ ] Netwerk uit/aan; fallback met lokale presentatie en papieren antwoorden.
+- [ ] Check HDMI/adapter, TV full screen, geluid, stroom, opladers, wifi, mobiele hotspot, reserve laptop.
+- [ ] Test live URL op mobiel netwerk; bewaar QR-afdruk en handmatige URL/code.
+- [ ] Exporteer oefensessie, maak nieuwe liveroom (geen testdata). Geen automatische reset.
+- [ ] Productie GO door opdrachtgever. Bevries releases.
+
+## 4. Quizavond
+opdrachtgever: techniek en hostdashboard; quizmaster 2: vragen en tempo; quizmaster 3: publiek, checks en score-overgang (rolverdeling voorstel).
+Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoon, verwijder testparticipant, laat deelnemers aansluiten, bevestig aantal, lock lobby. Speel intro, start ronde. Per vraag: lees voor, kijk media indien nodig, open antwoordfase, sluit, onthul. Laat host tempo bepalen. Gebruik de goedgekeurde 112 minutenplanning in het Google-document. Exporteer scores na elke ronde. Na finale export (host-only), toon podium en tiebreak indien nodig.
+
+## 5. Noodprocedure
+1. Bij enkele disconnects: laat spelers reconnecten met dezelfde nickname/sessie, geen nieuwe participant. Pauzeer timer.
+2. Bij host refresh: herlogin indien nodig, laad roomsnapshot, controleer actieve vraag en counts.
+3. Bij storing media: speel lokaal bestand op TV; stemfase daarna pas openen.
+4. Bij langere netwerkuitval: pauzeer live quiz, noteer laatste afgeronde vraag + laatste geëxporteerde scores; schakel over op lokale presentatie, print/handmatige formulieren. Score resterende vragen later optellen met laatste bekende stand; bij onzekere gedeeltelijke vraag laat host iedereen die vraag opnieuw op papier beantwoorden en markeer digitale poging ongeldig bij export.
+5. Bij herstel: kies expliciet hervatten of papier voortzetten, niet beide tegelijkertijd. Geen productie-debugging op de avond.
+6. Na afloop: bewaar enkel resultaten waarvoor toestemming bestaat, beëindig roomtoegang; voorgestelde bewaartermijn 7 dagen, verwijder op afzonderlijke goedkeuring. Documenteer afwijkingen.
