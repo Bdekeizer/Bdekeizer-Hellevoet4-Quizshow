@@ -2,6 +2,58 @@
 
 Maak een MP4 van een lokaal, vertrouwd videobestand. Bewaar je bron, recept en uitvoer buiten de repository. Er gaat niets naar de quizserver. Gebruik de bestaande afgeschermde mediaprocedure voor het koppelen van een goedgekeurde export aan een vraag.
 
+## Extra beeldherstel op de laptop
+
+Voor korte, vertrouwde SDR-fragmenten kun je de volledige Videostudio op dezelfde laptop gebruiken. De quiz hoeft daarvoor niet te draaien. De modellen worden één keer geïnstalleerd. Tijdens het bewerken blijven alle beelden op je laptop.
+
+### Eenmalig installeren op macOS of Linux
+
+Gebruik Node.js 24, Python 3.11 of hoger en FFmpeg met ffprobe, H.264 en AAC. Voer in de hoofdmap van het project deze opdrachten uit.
+
+```sh
+python3 -m venv .venv-video
+source .venv-video/bin/activate
+python3 -m pip install -r tools/video/hd/requirements.txt
+python3 tools/video/hd/models.py --install
+```
+
+[Herkomst en controle van de modellen](hd/MODELS.md) beschrijft ook hoe je de modelmap op een offline laptop gebruikt. Gebruik alleen bestanden die je vertrouwt en mag bewerken.
+
+### Een film maken
+
+1. Open in de projectmap de lokale versie en gebruik de privékoppeling uit de terminal op dezelfde laptop.
+
+   ```sh
+   source .venv-video/bin/activate
+   npm run video:studio
+   ```
+
+2. Kies een video en controleer de tijd en uitsnede. Heb je al een recept uit de website, kies dan **Instellingen openen** bij dezelfde bron.
+3. Vink **Extra beeldherstel** aan. Kies **Standaard** (720p), **Premium** (1080p) of **Ultra** (2160p). De verhoudingen blijven behouden. De opties zijn los uit te zetten. Het eerste voorbeeld laat de handmatige aanpassingen zien.
+4. Klik op **Maak HD-video**. Bekijk daarna het rapport, klik op **Resultaat bekijken** en controleer met name de details van de vraag. Download de MP4 voordat je sluit of opnieuw gaat bewerken. Stop de lokale server met Ctrl+C.
+
+De lokale server luistert uitsluitend op 127.0.0.1. Hij accepteert één opdracht tegelijk, werkt met MP4, MOV, MKV, WebM en AVI en hanteert maximaal 512 MiB per bestand en 30 minuten verwerkingstijd. De browser moet de bron zelf kunnen openen. De terminalroute hieronder kan ook andere lokale indelingen lezen. Kies korte fragmenten. De rekentijd en het geheugengebruik stijgen sterk bij grote bronnen.
+
+### Controle en terminalexport
+
+Ook de gehoste editor kan HD-instellingen maken. Hij stuurt geen beelden naar de quizserver. Gebruik de gedownloade instellingen met het lokale programma of de volgende opdracht.
+
+```sh
+npm run video -- "../video/bron.mp4" "../video/nieuw.mp4" --recipe "../video/instellingen.json"
+```
+
+Met `--profile standard`, `--profile premium` of `--profile ultra` kies je alleen de beeldhoogte. Met `--enhance` zet je alle extra opties aan. Een recept van versie 1 kan ook het volgende volledige object bevatten als veld `enhance`.
+
+```json
+{"ai":true,"deblock":true,"color":true,"stabilize":true,"fps60":true}
+```
+
+De verwerker detecteert scènegrenzen en vergelijkt drie AI-modellen op een voorbeeld uit elke scène met Lanczos als referentie. Hij vermindert compressieblokjes, begrenst kleurcorrectie en stabiliseert kleine cameratrillingen met maximaal 1,5 procent marge per kant. Bij sterk vergrote kleine bronnen volgt soms een tweede lichte detailcorrectie. Voor 60 fps (59,94 bij gangbare NTSC-bronnen) schat hij beweging tussen beelden. Bij herkende harde overgangen blijven de scènes gescheiden. Voor nauwkeurige sportanalyse kun je tussenbeelden en stabilisatie uitzetten. Bij snelle bewegingen kunnen kunstmatige tussenbeelden kleine vervormingen geven.
+
+De terminal maakt naast de video een bestand met de extra extensie `.json`. Open het via **Rapport openen**. De controle decodeert alle videobeelden, meet op verkleinde beelden donkere randen, volledig donkere beelden en bijna zwarte of witte pixels, en controleert codec, afmetingen, framerate, duur en indien aanwezig geluid. Een echte zwarte scène kan ook een melding opleveren. De scores bij de eerste 100 scènes vergelijken reconstructies van verkleinde voorbeelden. De feitelijke scherpte van de oorspronkelijke situatie blijft onbekend. Beoordeel altijd zelf het eindresultaat.
+
+Na de installatie controleert `npm run test:hd` de lokale modellen, montage en export op synthetische beelden. De bestaande snelle tests blijven zonder Python of modellen werken.
+
 ## Een video exporteren
 
 Gebruik Node.js 24 en een recente FFmpeg-installatie inclusief `ffprobe`, `libx264` en AAC. Getest met FFmpeg 7.1. Voer de opdrachten uit vanaf de hoofdmap van de quiz. Vervang de voorbeeldpaden door die van je eigen bestanden.

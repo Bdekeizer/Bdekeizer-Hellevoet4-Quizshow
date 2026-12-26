@@ -11,12 +11,12 @@ const help=`Videostudio • Hellevoet 4
   --crop x,y,breedte,hoogte of --crop auto
   --speed 0.5–2    --muted    --denoise    --sharpen
   --brightness 0–2    --contrast 0–2    --saturation 0–2
-  --profile native|mobile|tv|4k    --height 0|540|720|1080|2160
+  --enhance    --profile standard|premium|ultra|native|mobile|tv|4k    --height 0|540|720|1080|2160
 
 Zie tools/video/README.md voor het recept en de uitvoercontrole.`;
 
 const numbers=['start','end','speed','height','brightness','contrast','saturation'];
-const flags=['help','inspect','detect','muted','denoise','sharpen'];
+const flags=['help','inspect','detect','muted','denoise','sharpen','enhance'];
 const options=Object.fromEntries([...numbers,...flags,'recipe','crop','profile'].map(k=>
   [k,{type:flags.includes(k)?'boolean':'string'}]));
 function number(value){
@@ -36,11 +36,12 @@ async function main(signal){
     try{settings=JSON.parse(await readFile(v.recipe,'utf8'))}catch{throw Error('Ongeldige JSON in recept.')}
     if(settings?.version!==1)throw Error('Gebruik versie 1 van het recept.');
   }
-  const profile=v.profile??'native',profiles={native:0,mobile:540,tv:1080,'4k':2160};
+  const profile=v.profile??'native',profiles={standard:720,premium:1080,ultra:2160,native:0,mobile:540,tv:1080,'4k':2160};
   if(!Object.hasOwn(profiles,profile))throw Error('Onbekend profiel.');
   if(v.profile!==undefined)settings.height=profiles[profile];
   for(const key of numbers)if(v[key]!==undefined)settings[key]=number(v[key]);
   for(const key of ['muted','denoise','sharpen'])if(v[key])settings[key]=true;
+  if(v.enhance)settings.enhance={ai:true,deblock:true,color:true,stabilize:true,fps60:true};
   if(v.crop!==undefined){
     if(v.crop==='auto')settings.crop=null;
     else{

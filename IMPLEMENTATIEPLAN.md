@@ -119,3 +119,10 @@ opdrachtgever moet alleen nog beslissen over repo, standaard individueel/team, t
 4. Controleer de beeldranden, schaal, geluid, afspeelvolgorde en afzonderlijke testavond. Test daarna op de afgeschermde Cloudflare-omgeving en controleer de bestaande uitnodiging na publicatie.
 
 Het testbewijs en de resterende controles op locatie staan in [de implementatiestatus](docs/IMPLEMENTATION_STATUS.md).
+
+## 9. Videostudio 0.8.0 en HD-proef
+
+1. Behoud gewone recepten en exports. Maak de extra bewerking optioneel en laat iedere geavanceerde stap afzonderlijk uitschakelen.
+2. Vergelijk lokale modellen per scène, beperk verschuivingen en corrigeer alleen lichte kleurafwijkingen. Controleer de gedecodeerde MP4 en bied de quizmaster een afspeelbare kopie met rapport aan.
+3. Pas de presentatieweergave en de zelfstandige reserve aan. Laad één kijkfragment of VAR-aanloop vooraf, respecteer de fasecontrole en geef de bediening automatisch terug.
+4. Houd de 1080p-proef van vraag 6 buiten Git en productie. Verifieer een lokale spelkopie en wacht op beoordeling voordat je de online en offline mediaversies wijzigt.

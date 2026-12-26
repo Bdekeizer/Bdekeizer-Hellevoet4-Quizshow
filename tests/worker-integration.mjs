@@ -321,3 +321,64 @@ test('A test invitation creates only a new test, with controls scoped to that te
  assert.equal((await view()).phase,'CLOSED');
  assert.equal((await req('/api/room/'+live.data.code+'/snapshot?role=display',undefined,auth)).data.count,0);
 });
+
+test('Studio preloads just one upcoming clip per reveal and keeps it inaccessible until MEDIA',async()=>{
+ const bank=structuredClone(demoBank);
+ bank.questions[5].media={before:'video1.mp4'};
+ bank.questions[6].media={before:'video2.mp4'};
+ bank.questions[40].media={before:'41a.mp4',after:'41b.mp4'};
+ const room=createRoom('0123456789',bank,'individual',Date.now(),{studio:true,practice:true});
+ const loads=[],tasks=[];
+ const ctx={storage:{sql:{exec:()=>[]}},getWebSockets:()=>[],waitUntil:p=>tasks.push(p)};
+ const stub=new QuizRoom(ctx,{MEDIA:{get:async name=>{
+   loads.push(name);
+   if(name==='v2/video2.mp4')throw Error('offline');
+   return Uint8Array.of(1,2,3).buffer;
+ }}});
+ stub.read=()=>room;stub.write=()=>{};
+ const access={'x-role':'host','x-expires-at':String(Date.now()+300000)};
+ async function send(input){
+   const response=await stub.fetch(new Request('https://internal/command',{
+     method:'POST',headers:{...access,'Content-Type':'application/json'},body:JSON.stringify(input)
+   }));
+   assert.equal(response.status,200);
+   assert.deepEqual(Object.keys(await response.json()),['accepted','revision']);
+ }
+ const step=(type,extra={})=>({type,autoOpen:true,seconds:null,commandId:crypto.randomUUID(),
+   expectedPhase:room.phase,questionId:room.bank.questions[room.index]?.id??null,...extra});
+ const media=(name,role='display')=>stub.fetch(new Request('https://internal/media',{
+   headers:{...access,'x-role':role,'x-media':name,'Range':'bytes=1-2'}
+ }));
+ await send(step('JUMP',{ordinal:5}));
+ await send(step('CLOSE'));
+ assert.deepEqual(loads,[]);
+ const reveal=step('REVEAL');
+ await send(reveal);await send(reveal);
+ await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4']);
+ assert.equal((await media('video1.mp4')).status,403);
+ assert.equal((await media('video1.mp4','player')).status,403);
+ assert.ok(!JSON.stringify(room.audit).includes('video1.mp4'));
+ await send(step('NEXT'));
+ assert.equal((await media('video2.mp4')).status,403);
+ const ready=await media('video1.mp4');
+ assert.equal(ready.status,206);
+ assert.equal(ready.headers.get('Cache-Control'),'private, no-store');
+ assert.equal(ready.headers.get('Content-Range'),'bytes 1-2/3');
+ assert.deepEqual([...new Uint8Array(await ready.arrayBuffer())],[2,3]);
+ await send(step('OPEN',{currentMediaId:room.currentMediaId}));
+ await send(step('CLOSE'));await send(step('REVEAL'));await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4','v2/video2.mp4']);
+ await send(step('NEXT'));
+ const fallback=await media('video2.mp4');
+ assert.equal(fallback.status,200);
+ assert.deepEqual(await fallback.json(),{ok:true});
+ await send(step('JUMP',{ordinal:40}));
+ await send(step('CLOSE'));await send(step('REVEAL'));await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4','v2/video2.mp4','v2/41a.mp4']);
+ assert.equal((await media('41a.mp4')).status,403);
+ assert.equal((await media('41b.mp4')).status,403);
+ await send(step('NEXT'));
+ assert.equal((await media('41a.mp4')).status,206);
+ assert.equal((await media('41b.mp4')).status,403);
+});

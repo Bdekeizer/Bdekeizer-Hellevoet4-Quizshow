@@ -138,3 +138,10 @@ Een privékoppeling opent /test zonder quizmasterlogin. De uitnodiging geeft all
 ## 0.7.0 Videostudio
 
 Maak een herbruikbare, lokale videobewerker in de repo met een visuele editor voor quizmasters en een FFmpeg-export voor eigen bestanden. Laat het bronmateriaal intact. De belangrijkste reparatie geldt de weergave van de drie kijkvragen. Meet per opname welke delen van het videokader ongebruikt zijn, sla de veilige uitsnede los op en pas die zonder vervorming toe in de bestaande speler. Volledig actieve beelden krijgen hun oorspronkelijke verhouding. Houd de juiste vraag verborgen tot het einde en behoud de koppeling met de echte eindgebeurtenis van de video. Controleer mobiel, laptop en tv, herhalen, offline en VAR. Geen publicatie van privébeelden in Git.
+
+## 0.8.0 Videostudio en presentatie, alleen proefversie
+
+- Bied Standaard (720p), Premium (1080p) en Ultra (2160p) aan met een lokaal verwerkbaar recept. Bewaar eenvoudige browserexport en bestaande recepten. Geavanceerde opties werken lokaal via de exportdienst op de eigen laptop of het bijbehorende commando, zonder externe AI of verzending naar de quizserver.
+- Splits op harde scèneovergangen. Vergelijk reconstructies lokaal op verkleinde proefbeelden, bescherm fijne lijnen en pas lichte kleurcorrectie, compressieherstel, ruisreductie en begrensde stabilisatie toe. Optioneel maximaal 60 fps met bewegingscompensatie zonder vermenging over scènegrenzen. Rapporteer wat werkelijk is toegepast, toets afmetingen, duur, geluid, decodeerbaarheid, clipping en zwarte randen. Behoud originele bestanden.
+- Geef de actieve film voorrang op het presentatiescherm met circa 78 procent schermhoogte op 16:9. Houd pauze, herstel en herhalen bereikbaar. Herstel de normale interface bij stoppen, antwoorden of fouten. Laad waar toegestaan alleen het eerstvolgende kijkfragment vooraf voor de presentator. Geef geen toekomstige VAR-afloop, vraag of oplossing vrij.
+- Proef op vraag 6 met een eerder gemaakte neutrale beeldselectie, alleen buiten Git. Geen wijzigingen in de livequiz of de reservebestanden. Controleer het resultaat lokaal bij 1080p voordat over publicatie wordt besloten.

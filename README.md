@@ -2,6 +2,12 @@
 
 Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudflare Worker, één SQLite Durable Object per sessie, WebSockets en een eigen KV-namespace voor de beelden. De vragenbank, antwoorden, teambeelden, hashes en geheime sleutels blijven buiten Git. De frontend en de server gebruiken JavaScript zonder runtime-afhankelijkheden. De TypeScript-domeinkern is een apart referentiemodel.
 
+## Een HD-proef maken
+
+Kies na de [eenmalige installatie](tools/video/README.md) op de presentatielaptop `npm run video:studio`. Open de lokale koppeling, kies je video, vink **Extra beeldherstel** aan en kies **Premium · 1080p**. Klik op **Maak HD-video**. Je kunt de kopie terugkijken, controleren en downloaden zonder de quiz te wijzigen. Het gewone scherm op de website kan dezelfde instellingen opslaan voor gebruik op je laptop.
+
+Tijdens de kijkvragen en VAR-fragmenten maakt de presentatie ruimte voor de video. Op een breed scherm gebruikt een 16:9-opname ongeveer 78 procent van de schermhoogte. **Pauze** brengt de bediening terug. Met **Terug** of Escape gaat het afspelen door in de gewone weergave. Bij het einde verschijnen de antwoorden automatisch voor de kijkvragen. De quizmaster bepaalt nog steeds het moment van onthullen na de VAR-afloop.
+
 ## Zelf een video bewerken
 
 1. Open in Studio **Beeld & geluid → Open Videostudio** of ga rechtstreeks naar `/video`. Kies een lokaal bestand op je eigen laptop.

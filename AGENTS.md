@@ -62,3 +62,9 @@ De runtime is JavaScript zonder externe runtime-afhankelijkheden. Gebruik Node 2
 - CI moet build, typecheck, lint en tests groen rapporteren. Verifieer uitvoer en screenshots, niet alleen exitcode. Rapporteer wat ontbreekt. Geen skip om build groen te krijgen.
 - Per fase: spec, gewijzigde files, testresultaten, geaccepteerde criteria, resterende risico's. Deployment pas na expliciete release-go.
 - Eind-DOD: volledige gecontroleerde inhoud, alle media, QR join, alle 3 schermen, live score, pauze/reveal, herstel en offline noodpakket, repetitie gedaan, beheerhandleiding klaar.
+
+### HD-proef vanaf 0.8.0
+
+- De lokale laptopeditor en de gehoste editor delen dezelfde code. Bundel het lokale startprogramma en de modelgewichten nooit met de Worker. Houd het lokale exportadres en de tijdelijke sleutel privé. De verwerker mag tijdens export geen netwerktoegang nodig hebben.
+- Controleer bij aanpassingen ook npm run test:hd na de lokale modelinstallatie. Houd proefbeelden en rapporten buiten Git. Test de HD-vervanging in een afzonderlijke lokale spelkopie. Verander de echte media pas na beoordeling van de 1080p-proef door de organisator.
+- Controleer dat vooraf laden nooit een toekomstige vraag, oplossing of VAR-afloop prijsgeeft. Herstel de bediening na pauze, storing, Escape en afloop.

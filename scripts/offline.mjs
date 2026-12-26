@@ -157,6 +157,15 @@ input{width:4em;text-align:center;padding-inline:.1em}
 #hint{color:#c3d6ec;font-size:.95em}
 ${framingStyle}
 .film .clip-frame{align-self:center;--clip-cap:63vh;max-height:100%}
+#stage.film-focus{
+  width:100vw;height:100dvh;padding:8px;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;background:#030711;font-size:clamp(14px,2vh,20px)
+}
+#stage.film-focus::before,.film-focus :is(header,#progress,section,#jump,#full,#hint,#action),
+#stage:not(.film-focus) :is(#pauseFilm,#exitFilm){display:none}
+.film-focus main.film{display:flex;width:100%;height:min(78svh,calc(100dvh - 82px))}
+.film-focus .clip-frame{--clip-cap:min(78svh,calc(100dvh - 82px))}
+.film-focus footer{justify-content:center}
 </style></head>
 <body><div id="stage"><div id="progress"></div>
 <header><span id="mark">H4</span> Hellevoet 4 <span id="caption"></span><span id="count"></span></header>
@@ -164,7 +173,8 @@ ${framingStyle}
 <footer>
 <form id="jump"><label for="number">Vraag</label><input id="number" type="number" min="1" max="50" required value="1"><button>Ga</button></form>
 <button id="full" title="Volledig scherm (F)">Volledig scherm</button>
-<button id="replay" hidden>Herhaal (R)</button><span id="hint">Spatie om verder te gaan</span>
+<button id="pauseFilm">Pauze</button><button id="replay" hidden>Herhaal (R)</button>
+<button id="exitFilm">Terug</button><span id="hint">Spatie om verder te gaan</span>
 <button id="action"></button></footer></div>
 <script>${framingSource}
 (${present.toString()})(${payload})</script></body></html>`;
@@ -180,7 +190,14 @@ function present(questions) {
     if (cls) el.className = cls;
     return el;
   };
-  let index = 0, phase, continuation, shot;
+  let index = 0, phase, continuation, shot, queued;
+  function focus(active) {
+    $('stage').classList.toggle('film-focus',active);
+    const video = scene.querySelector('video');
+    if (video) video.controls = !active;
+  }
+  $('pauseFilm').onclick = () => scene.querySelector('video')?.pause();
+  $('exitFilm').onclick = () => focus(false);
   const photo = (n, fit = false) => {
     const img = make('img', '', fit ? 'fit' : '');
     img.alt = '';
@@ -193,6 +210,7 @@ function present(questions) {
     continuation = fn;
   }
   function frame(name, layout, caption) {
+    focus(false);
     shot?.dispose();
     shot = null;
     scene.querySelector('video')?.pause();
@@ -237,14 +255,18 @@ function present(questions) {
     const intro = name === 'intro', rest = name === 'break', outcome = name === 'after';
     const title = intro ? 'De aftrap' : rest ? 'Rust' : outcome ? 'VAR · Afloop' : q.after ? 'VAR · Aanloop' : 'Kijkvraag';
     const info = frame(name, 'film', title);
-    const video = make('video');
+    const file = intro ? 'intro.mp4' : rest ? 'kamp.mp4' : q[name];
+    const prepared = queued?.getAttribute('src') === file && !queued.error;
+    const video = prepared ? queued : make('video');
+    if (queued && !prepared) { queued.removeAttribute('src'); queued.load(); }
+    queued = null;
     shot = framing.create(q?.[name], video);
     if (shot) video.className = 'video';
     scene.prepend(shot?.frame || video);
     video.playsInline = true;
     video.muted = !intro;
     video.loop = rest;
-    video.controls = true;
+    video.controls = rest || intro;
     const prompt = intro ? 'Hellevoet 4' : rest ? 'Even pauze' : q.fixture || 'Kijk goed mee';
     info.append(make('small', title), make('h2', prompt), make('p',
       rest ? 'Tel de punten tot en met vraag 30. Straks verder met voetbalkennis.' :
@@ -255,14 +277,18 @@ function present(questions) {
     if (rest) action('Naar vraag 31', () => start(30));
     else {
       action('Fragment speelt…');
+      video.onplaying = () => { if (active() && !intro) focus(true); };
+      video.onwaiting = () => { if (active()) focus(false); };
       video.onended = () => {
         if (!active()) return;
+        focus(false);
         if (intro) action('Naar vraag 1', () => start(0));
         else if (outcome) action('Toon antwoord', () => question(true));
         else question();
       };
       video.onplay = () => { if (active()) action('Fragment speelt…'); };
       video.onpause = () => {
+        if (active()) focus(false);
         if (active() && !video.ended && !video.error) action('Speel verder', play);
       };
     }
@@ -273,6 +299,7 @@ function present(questions) {
     }
     video.onerror = () => {
       if (!active() || rest) return;
+      focus(false);
       info.append(make('p', 'Video niet beschikbaar. Probeer opnieuw met R.'));
       if (intro) action('Sla intro over', () => start(0));
       else {
@@ -282,12 +309,17 @@ function present(questions) {
         action('Opnieuw proberen', () => movie(name));
       }
     };
-    video.src = intro ? 'intro.mp4' : rest ? 'kamp.mp4' : q[name];
+    if (!prepared) video.src = file;
     play();
   }
   function question(reveal = false) {
     const q = questions[index];
     const info = frame(reveal ? 'reveal' : 'ask', '', 'Ronde ' + q.round + ' · ' + q.title);
+    const upcoming = questions[index + 1]?.before;
+    if (reveal && /^(?:video[123]|4[1-9]a|50a)[.]mp4$/.test(upcoming)) {
+      queued = make('video');
+      queued.muted = true; queued.playsInline = true; queued.preload = 'auto'; queued.src = upcoming;
+    }
     const options = make('div');
     options.id = 'options';
     for (const o of q.options) {
@@ -341,7 +373,10 @@ function present(questions) {
   next.onclick = () => continuation?.();
   document.addEventListener('keydown', e => {
     if (e.target === number || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === ' ' || e.key === 'ArrowRight') {
+    if (e.key === 'Escape') focus(false);
+    else if (!e.repeat && e.key.toLowerCase() === 'p' && $('stage').classList.contains('film-focus'))
+      $('pauseFilm').click();
+    else if (e.key === ' ' || e.key === 'ArrowRight') {
       e.preventDefault();
       if (!e.repeat) continuation?.();
     } else if (!e.repeat && e.key.toLowerCase() === 'r') replay();

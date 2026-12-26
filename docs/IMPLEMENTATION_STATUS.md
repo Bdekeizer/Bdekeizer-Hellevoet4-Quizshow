@@ -67,3 +67,11 @@ De 50 vragen staan in vier rondes van 10, 20, 10 en 10. De drie kijkvragen zijn 
 
 ## Resterende aandachtspunten
 De wifi ter plaatse, de beamer, het geluid en fysieke iOS- en Android-toestellen zijn nog niet getest. De lokale reserve bevat de video's voor het tv-scherm. De interactieve quiz heeft internet nodig. Een browser kan voor geluid een tik op de videospeler eisen. De sessie is na 24 uur niet meer toegankelijk. Automatische verwijdering van de onderliggende sessiedata is nog niet ingericht. De runtime is JavaScript met een afzonderlijk getest TypeScript-referentiemodel.
+
+## Videostudio 0.8.0 – lokale proef, 26 december 2026
+
+- De editor kan instellingen uitwisselen met dezelfde editor op de lokale laptop. Daar werken scèneherkenning, AI-modelkeuze, compressiecorrectie, lichte stabilisatie en kleurcorrectie, tussenbeelden en een rapport. Er gaat geen film naar een externe AI-dienst. Vooraf installeren van Python-pakketten en lokale modellen is nodig. De modelkeuze vergelijkt FSRCNN 2×, 3× en 4×. Real-ESRGAN is beoordeeld op installatievereisten en niet uitgevoerd.
+- Technisch gecontroleerd met 41 domein- en unittests, 9 integratieproeven, 10 proeven voor de bestaande export en de laptopserver en 12 HD-proeven voor modellen, beweging en export. De synthetische proeven controleren 720p, 1080p en 2160p, audio, knippen, annuleren en een kleurwisseling zonder mengbeeld.
+- De besloten 1080p-proef voor vraag 6 gebruikt zes neutrale uitsneden. De export behield 8,742 seconden, 524 beelden op 60000/1001 fps, zonder geluid. Beide bestanden in de aparte lokale spelkopie zijn gecontroleerd, naast de bestaande online- en reservebestanden. Het programma vond geen zwarte beelden of donkere beeldranden. Dit bewijst geen herstel van ontbrekende details.
+- Lokale Chromium-proef met de nieuwe montage op 390 × 844, 1366 × 768 en 1920 × 1080. Pauze, herhaling en doorlopen tot aan de antwoorden werkten op alle drie. De volledige Studio-proef doorliep 114 acties, 50 stemmen en 23 vraagfragmenten. De overige video's waren synthetisch. Verder slaagden de mobiele proef met drie formaten, testavond, herstel, lokaal vooruitladen, tv-koppeling, editor en de afgeschermde integratietests.
+- Geen wijziging van de online dienst of het gepubliceerde noodpakket. De fysieke tv, Safari op een iPhone en de netwerkcapaciteit op locatie blijven te controleren.

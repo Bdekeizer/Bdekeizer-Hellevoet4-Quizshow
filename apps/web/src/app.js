@@ -182,6 +182,7 @@ function render(){
     renderKey=k;
     if(role==='host')renderHost();else renderAudience(role==='display');
   }
+  show.syncFocus();
   if(role==='display')show.cue();
   const votes=document.querySelector('#votes');if(votes)votes.textContent=state.voteCount+' / '+state.count+(role==='display'?' antwoorden':'');
   const count=document.querySelector('#count');if(count)count.textContent=state.trial?(state.count-state.botCount)+' aangemeld · 5 fictieve spelers':

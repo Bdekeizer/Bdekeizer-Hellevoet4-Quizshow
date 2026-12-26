@@ -109,7 +109,10 @@ async function roomRequest(req,env,u,match,hostUntil){
     if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'UPGRADE_REQUIRED'},426);
     headers.set('Upgrade','websocket');
   }
-  if(name)headers.set('x-media',name);
+  if(name){
+    headers.set('x-media',name);
+    if(req.headers.has('Range'))headers.set('Range',req.headers.get('Range'));
+  }
   const body=post?await req.text():undefined;
   if(body&&body.length>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
   const endpoint=screenOnly.has(action)?'screen-access':action;
@@ -120,6 +123,8 @@ async function roomRequest(req,env,u,match,hostUntil){
   }
   if(action==='media-manifest')return json(LOCAL);
   if(name){
+    if(response.headers.get('Content-Type')==='video/mp4')
+      return req.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
     const data=await env.MEDIA?.get('v2/'+name,'arrayBuffer');
     if(!data)return json({error:'MEDIA_NOT_FOUND'},404);
     return mediaResponse(data,name,req)
@@ -141,7 +146,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.7.0'});
+    if(path==='/api/health')return json({ok:true,version:'0.8.0'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){

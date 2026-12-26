@@ -18,6 +18,27 @@ const show = (() => {
     if(after)return [1,2,9,3,4,0,5,6,8,7,13,10,11,12][(n-1)%14];
     return groupPhotos[(n-1)%groupPhotos.length];
   }
+  // Only a manually selected and verified local reserve can be decoded early.
+  // Never query future online URLs. The room prepares those on the server.
+  let queued=null;
+  function cancelPreload(){
+    if(!queued)return;
+    const {video,objectURL}=queued;
+    queued=null;
+    video.removeAttribute('src');video.load();
+    URL.revokeObjectURL(objectURL);
+  }
+  function prepareReserve(){
+    const name=studio.nextClip();
+    const file=local.get(name);
+    if(queued&&queued.file===file&&queued.room===room)return;
+    cancelPreload();
+    if(!file||role!=='display'||studio.extended())return;
+    const video=document.createElement('video');
+    const objectURL=URL.createObjectURL(file);
+    queued={name,room,file,video,objectURL};
+    video.muted=true;video.playsInline=true;video.preload='auto';video.src=objectURL;
+  }
   async function loadReserve(event){
     const id=++importId;
     const files=[...event.target.files];
@@ -34,6 +55,7 @@ const show = (() => {
       }
       if(id!==importId)return;
       local.clear();for(const [name,file] of verified)local.set(name,file);
+      prepareReserve();
       reserveText=local.size+' / '+count+' lokaal gecontroleerd'+(local.size<count?' · overige online':'');
       if(element('fileList'))element('fileList').textContent=reserveText;
       if(current?.failed)mount(originalClip(current.name),true);
@@ -73,13 +95,17 @@ const show = (() => {
     if(current?.stage===stage && current.name===name&&!current.failed&&!preferOnline)return;
     release();stage.hidden=false;
     stage.className='screen-video';
-    const v=document.createElement('video');
+    const file=!preferOnline&&local.get(name);
+    const reuse=queued&&queued.name===name&&file===queued.file&&queued.room===room&&!queued.video.error;
+    const v=reuse?queued.video:document.createElement('video');
+    const objectURL=reuse?queued.objectURL:file?URL.createObjectURL(file):null;
+    if(reuse)queued=null;
+    else cancelPreload();
     v.className='video';v.controls=true;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
     v.muted=name!=='intro.mp4';
     v.loop=name==='kamp.mp4'&&!reduceMotion();
     v.setAttribute('aria-label',name==='intro.mp4'?'Don en Ad':name==='kamp.mp4'?'Kampfilm':name.endsWith('b.mp4')?'VAR-afloop':name.endsWith('a.mp4')?'VAR-aanloop':'Kijkfragment');
-    const file=!preferOnline&&local.get(name);
-    const item=current={stage,video:v,name,stamp:studio.stamp(),objectURL:file?URL.createObjectURL(file):null,failed:false};
+    const item=current={stage,video:v,name,stamp:studio.stamp(),objectURL,failed:false};
     const footer=document.createElement('div');footer.className='video-actions';
     footer.innerHTML='<span id="mediaStatus" role="status">Laden…</span><button type="button" class="mini" id="replay">Opnieuw</button>';
     const unlock=document.createElement('button');
@@ -89,34 +115,59 @@ const show = (() => {
     item.unlock=unlock;
     const shot=framing.create(name,v);
     stage.replaceChildren(shot?.frame||v,footer,unlock);
-    if(shot){
+    if(shot||(role==='display'&&stage.closest('.question-view'))){
       stage.classList.add('clip-player');
       v.controls=false;
       const playButton=document.createElement('button'),zoom=document.createElement('button');
+      const back=document.createElement('button');
+      back.type='button';back.id='clipBack';back.textContent='Terug';back.className='mini';back.hidden=true;
       for(const button of [playButton,zoom]){button.type='button';button.className='mini'}
       playButton.id='clipPlay';playButton.textContent='Afspelen';
       zoom.id='clipZoom';zoom.textContent='Vergroot';zoom.setAttribute('aria-expanded','false');
-      footer.insertBefore(playButton,element('replay'));footer.append(zoom);
-      function enlarge(active){
-        stage.classList.toggle('clip-large',active);
-        zoom.textContent=active?'Verklein':'Vergroot';
-        zoom.setAttribute('aria-expanded',String(active));
+      footer.insertBefore(playButton,element('replay'));footer.append(zoom,back);
+      let dismissed=false,viewPhase=state?.phase;
+      function mode(value){
+        const large=value==='large',focus=value==='focus';
+        stage.classList.toggle('clip-large',large);
+        stage.classList.toggle('clip-focus',focus);
+        document.body.classList.toggle('cinema',large||focus);
+        back.hidden=!focus;
+        zoom.textContent=large?'Verklein':'Vergroot';
+        zoom.setAttribute('aria-expanded',String(large));
+      }
+      function shrink(){
+        dismissed=true;mode('normal');
+        if(document.activeElement===zoom)zoom.blur();
       }
       function escape(e){
-        if(e.key==='Escape'&&stage.classList.contains('clip-large')){
-          e.stopImmediatePropagation();enlarge(false);zoom.focus();
+        if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&
+           stage.matches('.clip-large,.clip-focus')){
+          e.stopImmediatePropagation();shrink();
         }
       }
+      function stopFocus(){
+        if(stage.classList.contains('clip-focus'))mode('normal');
+      }
+      item.syncFocus=()=>{
+        if(viewPhase!==state?.phase||studio.extended())mode('normal');
+        viewPhase=state?.phase;
+      };
       window.addEventListener('keydown',escape,true);
-      zoom.onclick=()=>enlarge(!stage.classList.contains('clip-large'));
+      zoom.onclick=()=>stage.classList.contains('clip-large')?shrink():mode('large');
+      back.onclick=shrink;
+      on('playing',()=>{
+        if(!dismissed&&role==='display'&&stage.closest('.watching')&&
+           !studio.extended()&&!stage.classList.contains('clip-large'))mode('focus');
+      });
+      on('waiting',stopFocus);
       playButton.onclick=()=>v.paused ? play() : v.pause();
       on('play',()=>{playButton.textContent='Pauze'});
-      on('pause',()=>{playButton.textContent='Afspelen'});
-      on('ended',()=>enlarge(false));
-      on('error',()=>{enlarge(false);element('mediaStatus').classList.add('clip-error')});
+      on('pause',()=>{playButton.textContent='Afspelen';dismissed=false;stopFocus()});
+      on('ended',()=>mode('normal'));
+      on('error',()=>{mode('normal');element('mediaStatus').classList.add('clip-error')});
       item.dispose=()=>{
         window.removeEventListener('keydown',escape,true);
-        shot.dispose();enlarge(false);
+        shot?.dispose();mode('normal');
       };
     }
     element('replay').onclick=()=>studio.active?studio.replay():play(true);
@@ -137,14 +188,16 @@ const show = (() => {
       unlock.hidden=true;item.failed=true;report('Laden mislukt. Probeer opnieuw.');
       element('replay').textContent='Opnieuw laden';
     });
-    v.src=item.objectURL||url(clipVariant(name));
+    if(!reuse)v.src=item.objectURL||url(clipVariant(name));
     if(autoplay&&!studio.extended())play();
   }
   function closeIntro(){
     release();
     if(element('introLayer'))element('introLayer').hidden=true;
   }
+  function syncFocus(){current?.syncFocus?.()}
   function cue(){
+    prepareReserve();
     if(state.studio&&state.introDone&&element('introLayer')&&!element('introLayer').hidden)closeIntro();
     if(studio.extended())return;
     const event=state.cue;
@@ -180,5 +233,6 @@ const show = (() => {
       button('play','Afspelen','id="playMedia"')+button('pause','Pauzeer video','id="pauseMedia"')+
       (!lobby?button('replay','Opnieuw'):'')+'</div><small id="tvStatus" aria-live="polite"></small></div>';
   }
-  return {mount,release,cue,photo,still,tools,bindTools,controls,reduceMotion,play,closeIntro,loadReserve};
+  window.addEventListener('pagehide',cancelPreload);
+  return {mount,release,cancelPreload,syncFocus,cue,photo,still,tools,bindTools,controls,reduceMotion,play,closeIntro,loadReserve};
 })();

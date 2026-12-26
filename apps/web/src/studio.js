@@ -45,6 +45,13 @@ const studio=(()=>{
     document.body.classList.add('studio-live');
     startRoom(code,'display');
   }
+  function nextClip(){
+    if(!state?.studio||state.phase!=='REVEALED')return;
+    const n=state.question?.ordinal;
+    if(state.trial||shortTour)return ({1:'video1.mp4',30:'41a.mp4',41:'50a.mp4'})[n];
+    if(n>=40&&n<=49)return (n+1)+'a.mp4';
+    if(n>=5&&n<=7)return 'video'+(n-4)+'.mp4';
+  }
   function stop(){
     active=false;clearTimeout(hideHandle);
     if(extended())screen.close();
@@ -333,5 +340,5 @@ const studio=(()=>{
   });
   for(const name of ['pointermove','touchstart','focusin'])
     document.addEventListener(name,touch,{passive:true});
-  return {create,enter,update,stop,stamp,mediaEvent,replay,extended,get active(){return active}};
+  return {create,enter,update,stop,stamp,nextClip,mediaEvent,replay,extended,get active(){return active}};
 })();

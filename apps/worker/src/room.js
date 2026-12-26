@@ -1,4 +1,4 @@
-import {mayRead} from './media.js';
+import {mayRead,mediaResponse} from './media.js';
 import {createRoom,join,castVote,command,tick,snapshot,createProjector,scores,GameError} from '../../../packages/game/engine.js';
 import {randomHex,hash,equal,jsonBody} from './security.js';
 import {BANK} from './private-bank.js';
@@ -21,6 +21,24 @@ function closeExpired(ws,now) {
 }
 export class QuizRoom {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');this.sql.exec('CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, n INTEGER NOT NULL, minute INTEGER NOT NULL)')}
+  // A single, short-lived, room-local read ahead. Hibernation just drops it.
+  // Never send media references with the command response or save bytes to SQL.
+  prepareNext(s){
+    this.prepared=null;
+    const name=s.bank.questions[s.index+1]?.media?.before;
+    if(!s.studio||!/^(?:video[123]|4[1-9]a|50a)\.mp4$/.test(name)||!this.env.MEDIA)return;
+    if(!this.warmed)this.warmed=new Set();
+    if(this.warmed.has(name))return;
+    this.warmed.add(name);
+    const slot=this.prepared={name,until:Date.now()+60000};
+    const load=async()=>{
+      try{
+        const data=await this.env.MEDIA.get('v2/'+name,'arrayBuffer');
+        if(this.prepared===slot&&data?.byteLength&&data.byteLength<=16*1024*1024)slot.data=data;
+      }catch{} // The normal media route can retry when the question opens.
+    };
+    this.ctx.waitUntil(load());
+  }
   read(){const row=[...this.sql.exec('SELECT payload FROM state WHERE id=1')][0];return row?JSON.parse(row.payload):null}
   write(s){this.sql.exec('INSERT INTO state (id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',JSON.stringify(s))}
   limit(id,max,now){
@@ -129,7 +147,13 @@ export class QuizRoom {
       const id=role==='player'?s.players.find(p=>p.tokenHash===tokenHash)?.id:null;
       if(role==='player'&&!id)return json({error:'NOT_AUTHORIZED'},403);
       if(!['host','display','player'].includes(role))return json({error:'NOT_AUTHORIZED'},403);
-      if(path==='/media')return mayRead(s,role,req.headers.get('x-media'))?json({ok:true}):json({error:'NOT_AUTHORIZED'},403);
+      if(path==='/media'){
+        const name=req.headers.get('x-media');
+        if(!mayRead(s,role,name))return forbidden();
+        if(role==='display'&&this.prepared?.name===name&&this.prepared.data&&at<this.prepared.until)
+          return mediaResponse(this.prepared.data,name,req);
+        return json({ok:true});
+      }
       if(path==='/snapshot')return json(snapshot(s,role,id,Date.now()));
       if(path==='/ws'){
         if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'UPGRADE_REQUIRED'},426);
@@ -146,7 +170,13 @@ export class QuizRoom {
       }
       if(path==='/command'){
         if(role!=='host')return json({error:'NOT_AUTHORIZED'},403);
-        command(s,input,Date.now());this.write(s);this.broadcast(s);await this.syncAlarm(s);return json({accepted:true,revision:s.revision})
+        const previous=s.revision;
+        command(s,input,Date.now());this.write(s);this.broadcast(s);
+        if(previous!==s.revision){
+          if(input.type==='REVEAL')this.prepareNext(s);
+          else if(input.type==='JUMP'||input.type==='OPEN'||s.phase==='FINISHED')this.prepared=null;
+        }
+        await this.syncAlarm(s);return json({accepted:true,revision:s.revision})
       }
       if(path==='/results'){
         if(role!=='host')return json({error:'NOT_AUTHORIZED'},403);

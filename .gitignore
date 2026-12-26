@@ -27,3 +27,6 @@ __pycache__/
 *.m4v
 *.avi
 .h4-video-*/
+
+*.mp4.json
+.venv-video/

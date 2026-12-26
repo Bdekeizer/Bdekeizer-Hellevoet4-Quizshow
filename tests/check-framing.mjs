@@ -23,6 +23,15 @@ async function check(group,index,count,rate){
   const name='video'+index+'.mp4';
   const file=fileURLToPath(new URL('../private-content/'+group+'/'+name,import.meta.url));
   const {source}=await videoJob({path:file,settings:{}});
+  if(index===1&&source.width===1920&&source.height===1080){
+    // Full-frame double-rate replacement. Never apply the historical strip measurements.
+    const {borders}=await videoJob({path:file,settings:{},detectOnly:true});
+    if(Math.abs(source.fps-rate*2)>.001||Math.abs(source.duration-count/rate)>.01||
+       borders.status!=='full'||borders.usable!==count*2||borders.frames!==count*2)
+      throw Error('Controleer de klok of de beeldranden van de HD-versie.');
+    console.log(group+' · vraag 6 · '+borders.frames+' HD-beelden in orde');
+    return;
+  }
   if(source.width!==width||source.height!==height||Math.abs(source.fps-rate)>.001)
     throw Error('Beeldmaat of framerate gewijzigd');
   const child=spawn('ffmpeg',['-nostdin','-v','error','-protocol_whitelist','file','-i',file,
