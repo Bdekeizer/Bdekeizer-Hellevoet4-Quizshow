@@ -5,7 +5,10 @@ import {createHash,randomBytes} from 'node:crypto';
 import worker from '../apps/worker/src/index.js';
 import {localEnv} from './local-env.mjs';
 const port=Number(process.env.PORT||8787), origin='http://127.0.0.1:'+port, key=process.env.HOST_KEY||randomBytes(18).toString('hex'),env=localEnv(key);
-env.MEDIA={async get(key){
+env.MEDIA={async list({prefix}){
+ const names=await fs.readdir(new URL('../private-content/online/',import.meta.url));
+ return {keys:names.map(name=>({name:'v2/'+name})).filter(row=>row.name.startsWith(prefix)),list_complete:true};
+},async get(key){
  const name=key.slice(3);
  if(!/^[a-z0-9-]+\.(mp4|webp)$/.test(name))return null;
  const data=await fs.readFile(new URL('../private-content/online/'+name,import.meta.url)).catch(()=>null);

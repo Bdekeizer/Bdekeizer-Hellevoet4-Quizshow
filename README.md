@@ -2,17 +2,24 @@
 
 Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudflare Worker, één SQLite Durable Object per sessie, WebSockets en een eigen KV-namespace voor de beelden. De vragenbank, antwoorden, teambeelden, hashes en geheime sleutels blijven buiten Git. De frontend en de server gebruiken JavaScript zonder runtime-afhankelijkheden. De TypeScript-domeinkern is een apart referentiemodel.
 
-## De quiz spelen
+## De hele avond met één laptop
 
-1. Open op de telefoon of presentatielaptop `/host`, log in en maak een nieuwe spelronde aan. Iedereen speelt individueel met zijn eigen naam.
-2. Kies **Andere tv koppelen** als je de quiz op je telefoon bedient. Open de eenmalige tv-link binnen vijf minuten op de presentatielaptop. De tv kan alleen dit spel weergeven en blijft ook na herladen gekoppeld. Op dezelfde laptop werkt ook **Open tv-scherm**. Kies **Volledig scherm**. Laat spelers de QR-code scannen of deel de aparte **Open als speler**-link in het dashboard. Die opent een aparte deelnemerstab, ook op dezelfde laptop.
-3. De video's laden vanzelf. Als reserve kun je in de tv-lobby de uitgepakte map van mediapakket v2 selecteren. De tv controleert de inhoud van 25 MP4's. Een oude of verkeerde clip wordt overgeslagen en de online versie wordt gebruikt. Het spel zelf heeft internet nodig.
-4. Met **Start intro** speel je de introductie op de tv af. Bij geblokkeerd geluid verschijnt op de tv de knop **Start intro met geluid**. De tv keert na afloop terug naar de QR-code. **Start quiz** sluit nieuwe inschrijvingen en opent de antwoordknoppen van de eerste tekstvraag direct. Laat **Tekstvragen direct openen** aanstaan, of zet dit uit voor handmatige timing.
-5. Bij 6–8 wordt eerst het hele fragment getoond. **Open antwoorden** maakt de observatievraag en de keuzes zichtbaar. Mobiele spelers kunnen het fragment zelf gedempt bekijken. Gebruik de afspeelknoppen om zo nodig te herhalen.
-6. Laat bij 41–50 de aanloop afspelen. Kies **Open antwoorden**, **Sluit antwoorden**, **Speel VAR-afloop** en pas daarna **Onthul antwoord**. De server toont de oplossing en berekent de punten bij die laatste stap. Elk goed antwoord is 100 punten waard. Gelijke scores delen dezelfde rang.
-7. Toon tussenstanden en pauzes naar keuze. De pauzefilm herhaalt zich op de tv en verschijnt ook bij de eindstand. Exporteer de scores als CSV. Een sessie is 24 uur toegankelijk. Gebruik **Uitloggen** om de actieve quizmastercookie op dit toestel te wissen.
+1. Sluit de tv aan, dupliceer het laptopscherm en kies de tv als geluidsuitgang. Open `/host` in één venster. Log in en kies **Beeld & geluid**. Controleer de 60 online bestanden en luister naar **Test geluid**. De bestandscontrole telt de beschikbare namen. De korte oefening test het afspelen.
+2. Kies **Programma → Oefen 5 vragen** voor de route langs vraag 1, 6, 30, 41 en 50. Met **Oefenen** op de startpagina doorloop je ook de intro en alle vragen. Oefenen heeft een eigen spelcode en laat geen deelnemers toe. Je sluit in deze stand zelf de antwoorden met spatie.
+3. Kies **Studio → Start quizavond**. Zet het scherm groot met **F**. Laat iedereen de QR-code scannen en een eigen naam invullen. De fotoregen en het aantal deelnemers verschijnen in de lobby. Een extra proefspeler kan via **Meer → Deelnemers → Open als speler** meedoen. Verwijder deze voor de start.
+4. Druk op **spatie** voor de intro. Als de browser geluid tegenhoudt, klik je op **Start intro met geluid**. De QR-code komt na afloop terug. Wacht tot iedereen er is. De volgende druk start vraag 1 en sluit de inschrijving.
+5. Druk op **spatie** of **pijl-rechts** voor de actie rechtsonder. Tekstvragen openen direct. Bij 6–8 en 41–50 opent de stemming na het fragment. Iedereen gestemd of tijd om? De vraag sluit vanzelf. Tijdens het stemmen doet spatie niets. Bij VAR start je eerst de afloop. Na de film kies je zelf het moment van onthullen. Een goed antwoord levert 100 punten op. Gelijke scores delen dezelfde plaats.
+6. Na vraag 30 volgt de tussenstand, de bierpauze met een klok van 15 minuten en daarna vraag 31. Spatie hervat de show wanneer jullie klaar zijn. Na vraag 50 verschijnt de eindstand. De tv bladert per acht namen. Exporteer na elke ronde de stand via **Meer → Download scores**. Na de finale kan dit ook via **Resultaten**.
 
-Bij wegvallende liveverbinding blijft het scherm via HTTP updates opvragen zolang internet beschikbaar is. Een speler kan in dezelfde browser opnieuw de QR-code openen of op het startscherm zijn deelname hervatten. Bij een ander toestel, een privétab of gewiste cookies werkt dit niet. Alleen de server bevestigt een ingediende keuze. Na onthulling staan de keuze, de juiste optie, punten en aantallen stemmen in beeld. De ranglijst toont acht namen per tv-pagina en wisselt om de acht seconden. Met de pijlen blader je zelf. Bij verminderde beweging start automatisch bladeren pas na een druk op **Automatisch**.
+**P** pauzeert of hervat de stemming of de actieve kijkfase. **R** herhaalt het fragment. **Q** toont de QR-code. **F** wisselt volledig scherm. Onder **Meer** staan ook vroeg sluiten, de tijd voor volgende vragen, een vraag ongeldig maken en terug naar Studio. De standaard is 30 seconden. Een speler die tijdelijk wegvalt blijft meetellen tot de tijd om is.
+
+Bij een uitgebreid bureaublad kan **Meer → Open apart tv-venster** de video op een tweede scherm afspelen. Sluit dat venster om op de laptop door te gaan. De oudere optie **Start regie met zichtbare antwoorden** toont oplossingen vooraf en is ongeschikt voor schermduplicatie.
+
+## Wat als er iets uitvalt?
+
+- **Verbinding**. De browser probeert automatisch opnieuw te verbinden en gebruikt zo nodig HTTP. Herlaad het presentatievenster of gebruik **Hervat** op dezelfde laptop. De spelcode werkt ook via **Open met spelcode**. Een deelnemer scant opnieuw in dezelfde browser met dezelfde cookies. Het spel is na 24 uur niet meer toegankelijk.
+- **Video**. Tijdens een vastgelopen aanloop loopt de stemtijd nog niet. Gebruik **R** of kies **Meer → Lokale reserve** en selecteer de uitgepakte map van het noodpakket. De controle vergelijkt 25 MP4’s op grootte en SHA-256. Na herladen de map opnieuw kiezen. Een apart tv-venster heeft zijn eigen lokale selectie.
+- **Geen internet**. Digitaal stemmen vereist internet. Noteer de laatst verwerkte vraag en de stand. Pak het privénoodpakket vooraf uit. Open `index.html` lokaal, voer het nummer van de eerstvolgende vraag in en druk op Enter. Deel uitsluitend afdrukken van `Antwoordblad.html` uit. Tel de papieren punten handmatig bij de laatste digitale stand op. Het pakket bevat de oplossingen en blijft bij de quizmasters.
 
 ## Ontwikkeling
 
@@ -30,7 +37,13 @@ De lokale server luistert op 127.0.0.1. De Node-adapter emuleert Cloudflare met 
 
 Optionele browsertest met Python Playwright, Chromium en de private build. Start `HOST_KEY=local-test-only npm run dev` en voer in een tweede terminal `python tests/mobile_browser.py` uit. Stel zo nodig `CHROMIUM_PATH` in. Het script accepteert alleen loopback. De tests controleren de vragen, videonamen, afspelen, aanraakbediening en drie telefoonformaten. Gebruik ook `python tests/reliability_browser.py` met Playwright 1.48 of hoger voor tv-koppeling, verbroken WebSockets, opnieuw scannen, 25 scores en uitloggen.
 
+Voer ook `python tests/laptop_browser.py`, `python tests/studio_browser.py` en `python tests/studio_recovery.py` uit tegen dezelfde private lokale build. De Studio-tests gebruiken gescheiden browsercontexten en laten de echte videospeler het einde van elk fragment melden. De wachttijd wordt verkort door door te spoelen. De tweede Studio-test onderbreekt opzettelijk videostreams en een quizmasteropdracht.
+
+Genereer na de privébuild een nieuw noodpakket buiten het project met `node scripts/offline.mjs /absoluut/pad/naar/nieuwe-map`. De bovenliggende map moet al bestaan. Houd de uitvoer buiten Git, de Worker en openbare opslag.
+
 ## Projectindeling
+
+- `apps/web/src/studio-home.js` bevat de startpagina, `studio.js` de bediening in het presentatievenster en `program.js` de knop voor de volgende stap. De server valideert elke stap.
 
 - `apps/web/src/app.js` toont vragen en resultaten. `start.js` verzorgt instappen, `host.js` de bediening, `sync.js` het verbindingsherstel, `board.js` het klassement en `show.js` de videospeler, lokale reserve en het album. `pitch.css` bevat de openbare stadionachtergrond; `quiz-controls.css` bevat extra stem- en fotolayouts binnen het donkere clubthema. Persoonlijke foto’s zijn alleen zichtbaar binnen een geldige quizlobby of sessie.
 - `apps/worker/src/` bevat de router, sessies, persistente spelkamers en toegangscontrole voor mediaverzoeken.

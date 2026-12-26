@@ -6,7 +6,7 @@ const phases={LOBBY:'Lobby',MEDIA:'Vraag bekijken',OPEN:'Antwoorden open',PAUSED
 let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=30,autoOpen=true,room='',role='',bc=null,toastTimer;
 const route=location.pathname.split('/').filter(Boolean);
 const showToast=(s)=>{toast.textContent=s;toast.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('active'),4200)};
-const errorText={ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',ALREADY_VOTED:'Je antwoord is al geregistreerd.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
+const errorText={NO_PLAYERS:'Laat eerst een speler meedoen of kies Oefenen.',OUTCOME_NOT_PLAYED:'Bekijk eerst de hele afloop.',STALE_MEDIA:'Dit fragment is al vervangen.',ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',ALREADY_VOTED:'Je antwoord is al geregistreerd.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
 let photoCache=new Map();
 async function photoRain(code){
   const target=document.querySelector('.app');
@@ -58,17 +58,24 @@ function answerInfo(){
 }
 const fixture=()=>state.question?.fixture?'<div class="fixture">'+esc(state.question.fixture)+'</div>':'';
 const fullScreen=()=>'<button class="mini" id="full">Volledig scherm</button>';
+function practiceLobby(){
+  return '<section class="lobby-display rehearsal"><div class="invite"><p class="eyebrow">Oefensessie</p>'+
+    '<h1>Hellevoet 4<br><em>Quizshow</em></h1><p>Oefen zonder deelnemers. Kies via Meer direct een vraag.</p></div>'+
+    show.photo(1)+'<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar oefenen</button></div></section>';
+}
 function lobby(){
+  if(state.practice)return practiceLobby();
+
   return '<section class="lobby-display"><div class="invite"><p class="eyebrow">Scan & speel mee</p>'+
     '<h1>Hellevoet 4<br><em>Quizshow</em></h1><p class="metric" id="count"></p>'+
     '<p class="game-code">Spelcode <strong>'+room+'</strong></p><div class="small muted">'+esc(location.host)+'</div>'+
     '<div class="lobby-team">'+show.photo(0)+show.photo(1)+'</div></div>'+
     '<div class="qr"><img alt="Scan de QR-code om mee te doen" src="/api/room/'+room+'/qr"></div></section>'+
-    '<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar QR</button></div>'+show.tools();
+    '<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar QR</button></div>'+(studio.active?'':show.tools());
 }
 function intermission(){
   return '<section class="intermission"><h1>Bierpauze<span class="accent">.</span></h1>'+
-    '<div id="videoSlot" hidden></div><p class="muted">De quizmaster gaat zo verder.</p></section>';
+    '<div id="videoSlot" hidden></div><p class="muted">'+(state.breakStartedAt?'<strong id="breakRemaining"></strong>':'De quizmaster gaat zo verder.')+'</p></section>';
 }
 function castButtons(){
   document.querySelectorAll('[data-option]').forEach(el=>el.onclick=busy(async()=>{
@@ -111,15 +118,16 @@ function questionView(tv){
   const key=q.id+':'+(file||'photo');
   let view=document.querySelector('.question-view');
   // Keep the actual video element mounted while players vote or the timer changes.
-  if(!view||view.dataset.key!==key){
+  const freshClip=state.currentMediaId&&view?.dataset.clip!==state.currentMediaId;
+  if(!view||view.dataset.key!==key||freshClip){
     show.release();
     app.innerHTML=shell('<section class="question-view"><div id="matchHead"></div>'+
       '<div class="field"><div id="visual"><div id="videoSlot" hidden></div><div id="picture"></div></div>'+
       '<div id="questionText"></div></div><div id="response"></div></section>',
       (tv?'display':'play')+' in-game',(tv?fullScreen():'')+status());
-    view=document.querySelector('.question-view');view.dataset.key=key;
+    view=document.querySelector('.question-view');view.dataset.key=key;view.dataset.clip=state.currentMediaId||'';
     show.bindTools();
-    if(file)show.mount(file,tv&&watching);
+    if(file)show.mount(file,tv&&watching&&!state.outcomePlayed);
     window.scrollTo(0,0);
   }
   view.className='question-view phase-'+phase+(file?' with-clip':' with-photo')+(file&&watching?' watching':'');
@@ -167,7 +175,7 @@ function renderAudience(tv){
   show.bindTools();window.scrollTo(0,0);
 }
 function render(){
-  const k=[state.phase,state.question?.id,state.ownVote,state.result?.void,
+  const k=[state.phase,state.question?.id,state.ownVote,state.result?.void,state.currentMediaId,
     role==='host'&&state.phase==='LOBBY'?state.players.map(p=>p.id).join():'',
     role==='host'&&state.phase==='REVEALED'?state.revision:''].join('|');
   if(k!==renderKey){
@@ -177,7 +185,7 @@ function render(){
   if(role==='display')show.cue();
   const votes=document.querySelector('#votes');if(votes)votes.textContent=state.voteCount+' / '+state.count+(role==='display'?' antwoorden':'');
   const count=document.querySelector('#count');if(count)count.textContent=state.count+(state.count===1?' deelnemer':' deelnemers');
-  updateConnection();updateTimer()
+  updateConnection();updateTimer();studio.update()
 }
 function updateTimer(){
   if(!state)return;

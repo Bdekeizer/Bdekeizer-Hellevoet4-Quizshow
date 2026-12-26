@@ -7,6 +7,12 @@ const ROOM_MS=24*60*60*1000;
 const PAIR_MS=5*60*1000;
 const forbidden=()=>json({error:'NOT_AUTHORIZED'},403);
 const invalidPair=()=>json({error:'INVALID_PAIR'},403);
+export function studioProgram(){
+  const questions=BANK.questions.map(({ordinal,round,media})=>({
+    ordinal,round,kind:media?.after?'var':media?.before?'video':'text'
+  }));
+  return {questions};
+}
 function closeExpired(ws,now) {
   const attachment=ws.deserializeAttachment();
   if(attachment?.expiresAt>now)return attachment;
@@ -70,7 +76,8 @@ export class QuizRoom {
       if(path==='/create'){
         if(role!=='host')return json({error:'NOT_AUTHORIZED'},403);
         if(this.read())return json({error:'ROOM_EXISTS'},409);
-        const b=await jsonBody(req);const s=createRoom(b.code,BANK,b.mode,now);if(this.read())return json({error:'ROOM_EXISTS'},409);
+        const b=await jsonBody(req);const s=createRoom(b.code,BANK,b.mode,now,{studio:b.studio,practice:b.practice});
+        if(this.read())return json({error:'ROOM_EXISTS'},409);
         this.write(s);return json({code:s.code})
       }
       const input=req.method==='POST'?await jsonBody(req):null;
@@ -100,7 +107,15 @@ export class QuizRoom {
         this.write(s);return json({expiresAt:roomEnd})
       }
       if(path==='/screen-access')return role==='display'?json({ok:true}):forbidden();
-      if(path==='/intro-access')return s.phase==='LOBBY'?json({ok:true}):json({error:'ROOM_LOCKED'},403);
+      if(path==='/intro-access'){
+        if(s.practice&&!(Number(req.headers.get('x-expires-at'))>at))return forbidden();
+        return s.phase==='LOBBY'?json({ok:true}):json({error:'ROOM_LOCKED'},403);
+      }
+      if(path==='/roster'){
+        if(role!=='host')return forbidden();
+        if(s.phase!=='LOBBY')return json({error:'WRONG_PHASE'},409);
+        return json({players:s.players.map(({id,name})=>({id,name}))});
+      }
       if(path==='/join'){
         if(!this.limit('join:'+req.headers.get('x-client'),60,now))return json({error:'RATE_LIMIT'},429);
         const existing=tokenHash&&s.players.find(p=>p.tokenHash===tokenHash);

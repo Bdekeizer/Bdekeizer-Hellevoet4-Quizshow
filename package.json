@@ -1,6 +1,6 @@
 {
   "name": "hellevoet4-quizshow",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "test": "node --test packages/domain/test/*.test.ts tests/*.test.js",
     "build": "node scripts/build.mjs",
-    "check": "node --check apps/web/src/show.js && node --check apps/web/src/sync.js && node --check apps/web/src/start.js && node --check apps/web/src/host.js && node --check apps/web/src/board.js && node --check apps/web/src/app.js && node --check apps/worker/src/security.js && node --check apps/worker/src/media.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js",
+    "check": "node --check scripts/offline.mjs && node --check scripts/build.mjs && node --check scripts/local-server.mjs && node --check apps/web/src/studio.js && node --check apps/web/src/studio-home.js && node --check apps/web/src/program.js && node --check apps/web/src/show.js && node --check apps/web/src/sync.js && node --check apps/web/src/start.js && node --check apps/web/src/host.js && node --check apps/web/src/board.js && node --check apps/web/src/app.js && node --check apps/worker/src/security.js && node --check apps/worker/src/media.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js",
     "dev": "node scripts/local-server.mjs",
     "build:demo": "node scripts/build.mjs --demo",
     "test:integration": "node --test tests/worker-integration.mjs"

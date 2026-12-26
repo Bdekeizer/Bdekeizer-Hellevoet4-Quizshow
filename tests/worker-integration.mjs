@@ -157,3 +157,114 @@ test('room alarm alternates between vote deadline and socket expiry without send
  assert.equal(host.sent.length,1);assert.equal(tv.sent.length,2);
  t.mock.timers.setTime(end);await room.alarm();assert.equal(tv.closed,1008);
 });
+
+test('Studio preflight checks KV inventory without downloading media; rehearsal rejects joins',async()=>{
+ const auth=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
+ for(const path of ['/api/host/preflight','/api/host/program']){
+   assert.equal((await req(path)).status,403);
+   assert.equal((await req(path,{},auth)).status,405);
+ }
+ const program=(await req('/api/host/program',undefined,auth)).data;
+ assert.equal(program.questions.length,50);
+ assert.ok(program.questions.every(item=>Object.keys(item).sort().join(',')==='kind,ordinal,round'&&['text','video','var'].includes(item.kind)));
+ const inventory=()=>req('/api/host/preflight',undefined,auth);
+ let reads=0;
+ env.MEDIA={get:async()=>{reads++},list:async()=>({keys:[],list_complete:true})};
+ const empty=(await inventory()).data;
+ assert.equal(empty.found,0);assert.equal(empty.expected,60);
+ assert.deepEqual(empty.missing.length,60);
+ assert.ok(['intro.mp4','kamp.mp4','video1.mp4','s-50b.mp4','team14.webp'].every(file=>empty.missing.includes(file)));
+ const keys=empty.missing.map(file=>({name:'v2/'+file}));
+ env.MEDIA.list=async({prefix,cursor})=>{
+   assert.equal(prefix,'v2/');
+   if(!cursor)return {list_complete:false,keys:keys.slice(0,40),cursor:'next-page'};
+   assert.equal(cursor,'next-page');
+   return {list_complete:true,keys:keys.slice(40)};
+ };
+ assert.deepEqual((await inventory()).data,{available:true,found:60,expected:60,missing:[]});
+ assert.equal(reads,0);
+ env.MEDIA.list=async()=>{throw Error('offline')};
+ assert.deepEqual((await inventory()).data,{available:false,found:null,expected:60,missing:[]});
+ const create=fields=>req('/api/host/create',{mode:'individual',...fields},auth);
+ assert.equal((await create({practice:true})).status,400);
+ assert.equal((await create({studio:'true'})).status,400);
+ const practice=await create({studio:true,practice:true});
+ const base='/api/room/'+practice.data.code;
+ assert.equal((await req(base+'/join',{name:'Test'})).status,409);
+ assert.equal((await req(base+'/intro-photos')).status,403);
+ assert.equal((await req(base+'/intro-photos',undefined,auth)).status,200);
+ const jump={type:'JUMP',ordinal:10,commandId:'demo-10',questionId:null,expectedPhase:'LOBBY',autoOpen:true,seconds:null};
+ assert.equal((await req(base+'/command',jump,auth)).status,200);
+ const view=(await req(base+'/snapshot?role=display',undefined,auth)).data;
+ assert.equal(view.practice,true);assert.equal(view.question.ordinal,10);
+ assert.equal(view.phase,'OPEN');assert.equal(view.hostAnswer,undefined);
+});
+
+test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, timer pause and VAR',async()=>{
+ const auth=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
+ async function simulate(){
+   const room=await req('/api/host/create',{mode:'individual',studio:true,practice:false},auth);
+   const base='/api/room/'+room.data.code;
+   const screen=async()=> (await req(base+'/snapshot?role=display',undefined,auth)).data;
+   const players=await Promise.all(Array.from({length:30},async(_,i)=>{
+     const joined=await req(base+'/join',{name:'Test '+i});assert.equal(joined.status,200);return joined.cookie;
+   }));
+   let n=0,s=await screen();
+   assert.equal(s.studio,true);assert.equal(s.practice,false);assert.equal(s.count,30);
+   assert.equal((await req(base+'/roster',undefined,players[0])).status,403);
+   const roster=(await req(base+'/roster',undefined,auth)).data;
+   assert.equal(roster.players.length,30);
+   assert.ok(roster.players.every(p=>Object.keys(p).sort().join(',')==='id,name'));
+   async function step(type,extra={}){
+     const payload={type,expectedPhase:s.phase,questionId:s.question?.id??null,
+       commandId:'cmd'+(++n),seconds:30,autoOpen:true,...extra};
+     const result=await req(base+'/command',payload,auth);
+     assert.equal(result.status,200,type+' failed');
+     if(n%7===0)assert.equal((await req(base+'/command',payload,auth)).status,200);
+     s=await screen();
+   }
+   await step('CUE',{action:'intro'});await step('INTRO_DONE',{currentMediaId:s.currentMediaId});await step('START');
+   assert.equal((await req(base+'/roster',undefined,auth)).status,409);
+   let count=0;
+   for(let i=1;i<=50;i++){
+     assert.equal(s.question.ordinal,i);
+     if(s.phase==='MEDIA')await step('OPEN',{currentMediaId:s.currentMediaId});
+     if(i===18){await step('PAUSE');await step('RESUME')}
+     assert.equal(s.phase,'OPEN');
+     assert.equal(s.result,undefined);assert.equal(s.hostAnswer,undefined);
+     const votes=await Promise.all(players.map((cookie,j)=>req(base+'/vote',{
+       commandId:'vote'+j+'-'+i,questionId:s.question.id,optionId:s.question.options[j%s.question.options.length].id
+     },cookie)));
+     count+=votes.filter(r=>r.status===200).length;
+     const retry={commandId:'vote0-'+i,questionId:s.question.id,optionId:s.question.options[0].id};
+     assert.equal((await req(base+'/vote',retry,players[0])).status,200);
+     assert.equal((await req(base+'/vote',{...retry,commandId:'changed'},players[0])).status,409);
+     s=await screen();
+     assert.equal(s.voteCount,30);assert.equal(s.phase,'CLOSED');assert.equal(s.result,undefined);
+     if(i===20){
+       for(const player of players.slice(0,10)){
+         const rejoin=await req(base+'/join',{name:'ignored'},player);
+         assert.equal(rejoin.cookie,player);
+         assert.ok((await req(base+'/snapshot',undefined,player)).data.ownVote);
+       }
+     }
+     if(s.question.media?.before&&i>=41){
+       assert.equal((await req(base+'/media/s-'+i+'b.mp4',undefined,players[0])).status,403);
+       await step('OUTCOME');
+       assert.equal((await req(base+'/command',{type:'OUTCOME_PLAYED',commandId:'wrong',expectedPhase:'OUTCOME',
+         questionId:s.question.id,outcomeId:s.outcomeId},players[0])).status,403);
+       await step('OUTCOME_PLAYED',{outcomeId:s.outcomeId});
+       assert.equal(s.result,undefined);
+     }
+     await step('REVEAL');assert.equal(s.result.distribution.reduce((total,row)=>total+row.count,0),30);
+     if(i===30){await step('STANDINGS');await step('BREAK');assert.ok(s.breakStartedAt)}
+     await step('NEXT');
+   }
+   assert.equal(count,1500);assert.equal(s.phase,'FINISHED');assert.equal(s.ranking.length,30);
+   const csv=await req(base+'/results',undefined,auth);assert.equal(csv.status,200);
+   assert.equal(csv.data.split('\r\n').length,31);
+   return {ranking:s.ranking,csv:csv.data};
+ }
+ const first=await simulate(),second=await simulate();
+ assert.deepEqual(first,second);
+});
