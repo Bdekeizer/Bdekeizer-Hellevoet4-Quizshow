@@ -8,7 +8,7 @@ Node 24. Geen externe runtime dependencies.
 npm test
 npm run check
 ```
-Voor een lokale/deploy build: verkrijg een geautoriseerde private JSON-vragenbank (`private-content/quiz.json`), voer `npm run build` uit en configureer Cloudflare Wrangler met `HOST_KEY` als Worker secret. De private bank en gegenereerde assetmodules zijn genegeerd in Git. Gebruik een geïsoleerde preview of testomgeving. Deploy nooit een echte vragenbank op een openbare route.
+Voor een lokale/deploy build: verkrijg een geautoriseerde private JSON-vragenbank (`private-content/quiz.json`) en private thumbnailmanifest (`private-content/intro-photos.json`), voer `npm run build` uit en configureer Cloudflare Wrangler met `HOST_KEY` als Worker secret. De private bank en gegenereerde assetmodules zijn genegeerd in Git. Gebruik een geïsoleerde preview of testomgeving. Deploy nooit een echte vragenbank op een openbare route.
 
 ## Structuur
 - `apps/web/src`: frontend, CSS en realtime verbinding (dependency-free ES modules/JS).
@@ -23,8 +23,8 @@ Voor een lokale/deploy build: verkrijg een geautoriseerde private JSON-vragenban
 ## Gebruik op de quizavond
 1. Open /host en log in met privé-wachtwoord.
 2. Nieuwe sessie kiezen (individueel of team); open het TV-scherm op hetzelfde hostapparaat.
-3. Kies op het TV-scherm alle lokale MP4-files tegelijk. Namen: intro.mp4, video1.mp4 t/m video3.mp4, 41a.mp4 t/m 50a.mp4 en 41b.mp4 t/m 50b.mp4. Deze bestanden worden niet geüpload. Zorg vooraf voor de juiste lokale mediacopie en rechten.
-4. Deelnemers scannen de QR of voeren de spelcode handmatig in. Start sluit nieuwe inschrijvingen, bestaande spelers kunnen herverbinden.
+3. Pak het privémédiapakket uit en kies de hele map op het TV-scherm; controleer dat 24/24 media gereed zijn. Namen: intro.mp4, video1.mp4 t/m video3.mp4, 41a.mp4 t/m 50a.mp4 en 41b.mp4 t/m 50b.mp4. Deze bestanden worden niet geüpload. Zorg vooraf voor de juiste lokale mediacopie en rechten.
+4. Deelnemers scannen de QR of voeren de spelcode handmatig in. Op hun instappagina en in de lobby vallen de 14 fotokaartjes continu door het scherm; ook op TV. Start sluit nieuwe inschrijvingen, bestaande spelers kunnen herverbinden.
 5. Vraag tonen, optioneel fragment spelen, antwoorden openen, sluiten en onthullen. De host kan pauzeren en na reveal de afloop afspelen. Tussenstand, bierpauze en eindstand zijn hostgestuurd.
 6. CSV-score-export na elke ronde. Gebruik het offline reservepakket bij internetstoring. Nooit live resetten.
 

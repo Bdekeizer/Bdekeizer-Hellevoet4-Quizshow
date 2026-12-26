@@ -44,6 +44,7 @@ export class QuizRoom {
       let s=this.read();if(!s)return json({error:'ROOM_NOT_FOUND'},404);
       if(now-s.createdAt>86400000)return json({error:'ROOM_EXPIRED'},410);
       if(tick(s,Date.now())){this.write(s);this.broadcast(s)}
+      if(path==='/intro-access')return s.phase==='LOBBY'?json({ok:true}):json({error:'ROOM_LOCKED'},403);
       if(path==='/join'){
         if(!this.limit('join:'+req.headers.get('x-client'),60,now))return json({error:'RATE_LIMIT'},429);
         const existing=tokenHash&&s.players.find(p=>p.tokenHash===tokenHash);

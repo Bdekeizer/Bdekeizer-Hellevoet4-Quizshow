@@ -14,3 +14,4 @@ coverage/
 *.sqlite*
 apps/worker/src/ui-assets.js
 apps/worker/src/private-bank.js
+apps/worker/src/private-photos.js

@@ -9,3 +9,6 @@ await fs.writeFile(new URL('apps/worker/src/ui-assets.js',root),'export const AS
 const bank=process.argv.includes('--demo')?demoBank:JSON.parse(await fs.readFile(new URL('private-content/quiz.json',root),'utf8'));
 await fs.writeFile(new URL('apps/worker/src/private-bank.js',root),'export const BANK='+JSON.stringify(bank)+';\n');
 console.log('Built private bank and static assets; never commit them.');
+
+const photos=process.argv.includes('--demo')?[]:JSON.parse(await fs.readFile(new URL('private-content/intro-photos.json',root),'utf8'));
+await fs.writeFile(new URL('apps/worker/src/private-photos.js',root),'export const PHOTOS='+JSON.stringify(photos)+';\n');
