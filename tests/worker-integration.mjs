@@ -35,3 +35,22 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  assert.equal((await req(base+'/results',undefined,players[0])).status,403);
  const csv=await req(base+'/results',undefined,login.cookie);assert.equal(csv.status,200);assert.match(csv.data,/Testspeler 0/);
 });
+
+test('private album and stream authorize before bytes, range and host-only intro',async()=>{
+ const login=await req('/api/login',{password:'synthetic-test-secret-not-production'});
+ const create=await req('/api/host/create',{mode:'team'},login.cookie);
+ const base='/api/room/'+create.data.code;
+ const player=(await req(base+'/join',{name:'Demo'})).cookie;
+ let reads=0;
+ env.MEDIA={get:async()=>{reads++;return new Uint8Array([97,98,99,100]).buffer}};
+ const range={Range:'bytes=0-1'};
+ for(const [name,auth] of [['team0.webp',''],['41a.mp4',login.cookie],['intro.mp4',player],['s-43b.mp4',player],['team15.webp',player]]){
+   assert.equal((await req(base+'/media/'+name,undefined,auth,range)).status,403);
+ }
+ assert.equal(reads,0);
+ assert.equal((await req('/api/host/media',undefined,player)).status,403);
+ const intro=await req(base+'/media/intro.mp4',undefined,login.cookie,range);
+ assert.equal(intro.status,206);assert.equal(intro.data,'ab');
+ assert.equal((await req(base+'/media/team0.webp',undefined,player)).status,200);
+ assert.equal((await req(base+'/media/kamp.mp4',undefined,player)).status,403);
+});

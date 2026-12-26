@@ -1,9 +1,16 @@
 /** Loopback-only developer preview; never expose this emulated runtime to a network. */
+import fs from 'node:fs/promises';
 import http from 'node:http';
 import {createHash,randomBytes} from 'node:crypto';
 import worker from '../apps/worker/src/index.js';
 import {localEnv} from './local-env.mjs';
 const port=Number(process.env.PORT||8787), origin='http://127.0.0.1:'+port, key=process.env.HOST_KEY||randomBytes(18).toString('hex'),env=localEnv(key);
+env.MEDIA={async get(key){
+ const name=key.slice(3);
+ if(!/^[a-z0-9-]+\.(mp4|webp)$/.test(name))return null;
+ const data=await fs.readFile(new URL('../private-content/online/'+name,import.meta.url)).catch(()=>null);
+ return data?Uint8Array.from(data).buffer:null;
+}};
 const server=http.createServer(async(req,res)=>{
  try{
    const chunks=[];let size=0;for await(const c of req){size+=c.length;if(size>4096){res.writeHead(413);res.end();return}chunks.push(c)}

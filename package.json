@@ -1,6 +1,6 @@
 {
   "name": "hellevoet4-quizshow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "test": "node --test packages/domain/test/*.test.ts tests/*.test.js",
     "build": "node scripts/build.mjs",
-    "check": "node --check apps/web/src/app.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js",
+    "check": "node --check apps/web/src/show.js && node --check apps/worker/src/media.js && node --check apps/web/src/app.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js",
     "dev": "node scripts/local-server.mjs",
     "build:demo": "node scripts/build.mjs --demo",
     "test:integration": "node --test tests/worker-integration.mjs"
