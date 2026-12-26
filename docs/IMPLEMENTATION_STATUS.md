@@ -1,27 +1,15 @@
-# Implementatiestatus — 26 december 2026
+# Implementatiestatus • 26 december 2026
 
-## Gereed in code
-- Worker + SQLite-backed Durable Object (config en implementatie), server-only quizdata, onafhankelijke kamers.
-- Host login, signed cookie, deelnemer-cookie, QR, host/TV/speler, websocket updates, server timer, pauze, reveal, scores, CSV, room lock, individuele/teammodus.
-- Lokale mediakiezer op TV-scherm voor aanloop en afloop, host video play/pause via BroadcastChannel. Video's worden niet naar GitHub of Cloudflare geüpload. Koppeling op bestandsnaam; daadwerkelijke lokale bestanden moeten worden geselecteerd op de quizlaptop. Intro als intro.mp4.
-- Publieke repo bevat alleen broncode en synthetische tests; privé Google Docs-export is lokaal gevalideerd: 50 vragen, rondes 10/20/10/10.
-- Werkt met Node 24, dependency-free frontend. Afwijking van originele React/Vite-plan: registry-installatie bleek niet beschikbaar. Daardoor geen afhankelijkheden, maar in v1 ook geen React en geen volledige TypeScript strict typecheck van de runtime-code. Initiële TS-kern blijft getest.
-- Lokale preview bindt loopback; adapter is alleen een simulatie van de Cloudflare-runtime.
+## Release 0.2.0
+De productieversie draait op Cloudflare Workers met een SQLite Durable Object per kamer en een afgeschermde KV-namespace voor de media. In Git staan uitsluitend de code, tests en documentatie. De quizmaster kiest het tempo. Bij openen en stemmen blijft de speler gemonteerd. De VAR heeft een afzonderlijke afloopfase vóór de score. De website gebruikt een kleine mobiele videoversie en biedt een optionele gecontroleerde lokale reserve op de tv.
 
-## Testbewijs
-- 17 unit-/domeintests geslaagd, inclusief 30 deelnemers × 50 vragen en 1.500 unieke stemmen, deduplicatie, deadline, pauze, reveal, projectie, QR-matrix.
-- Integration test op Worker router + Node SQLite emulator: 30 joins, host auth/CSRF/rolchecks, QR SVG, room lock, 30 gelijktijdige stemmen, score, reconnect snapshot en CSV. Geslaagd met de actuele privébank.
-- Chromium lokale browserproef via Node adapter: hostlogin, sessie, QR gerenderd, mobiel join, antwoord, reveal, 100 punten, TV tussenstand; geen page errors, geen horizontale overflow bij 390px. Geslaagd.
-- Niet uitgevoerd: Cloudflare-runtime E2E/echte 30-device netwerkbelasting, fysiek QR-scannen, fysieke AV-repetitie, echte media playback, iOS/Android apparaten, volledige 50-vragen contentfactcheck. Een tiebreakvraag is nog niet aangeleverd; gedeelde ranking werkt.
+De 50 vragen staan in vier rondes van 10, 20, 10 en 10. De drie kijkvragen zijn gecontroleerd tegen de gelinkte bestandsnamen en de beelden. De twintig oorspronkelijke VAR-bronbestanden zijn gematcht met de checksums uit het brondocument. Voor de presentatie zijn vijf clips rond de beslissende actie opnieuw geknipt. De montage van 42 seconden en de teamfoto's staan alleen in het privé-mediapakket en de afgeschermde publicatie.
 
-## Release — 26 december 2026
-- Cloudflare-account door opdrachtgever bevestigd, Worker geüpload; workers.dev ingeschakeld, previews uitgeschakeld. Health en host routes HTTP 200.
-- Lobbyfoto’s: 14 private thumbnails, roomcode-gated, alleen lobby, continuous CSS animation en reduced motion. Foto’s blijven buiten de publieke repo.
-- Privé mediapakket: 24 MP4-bestanden, ZIP CRC gecontroleerd. Intro en VAR-namen exact gekoppeld; drie overige clipnamen voorlopig gekoppeld op volgorde van bestandsnaam, te controleren tegen de vragen. Folderpicker en readiness teller.
-- Geen fysieke repetitie op locatie; deze blijft nodig voor wifi, audio, beamer en exacte videokoppeling.
+## Verificatie
+- 21 unit- en domeintests, inclusief 30 deelnemers × 50 vragen, tijdcontrole, stemmen, score, rolweergaven, videofases, bestandsbereiken en tv-bediening.
+- 2 integratietests met een SQLite-adapter voor aanmelding, 30 gelijktijdige stemmen, rolcontrole, lobby, media en CSV. Geslaagd met de demobuild en de private build.
+- Volledige lokale Chromium-proef met tv, dashboard en speler over 50 vragen. Alle 23 videovragenfragmenten speelden en de speler bleef behouden bij het openen van de stemmen. Controle van 360 × 640, 390 × 844 en 844 × 390. Alle antwoordknoppen pasten tijdens de stemfase in beeld.
+- Productieproef op een aparte oefenkamer. Alle 50 vragen doorlopen in Chromium. Intro gestart en gestopt, pauzefilm gestart en alle 23 vraagfragmenten op zowel tv als gesimuleerde telefoon tot het einde afgespeeld op verhoogde afspeelsnelheid. Tien voortijdige mobiele verzoeken om een VAR-afloop geweigerd. Geen JavaScript-fouten. Er was geen lokale mediamap geselecteerd.
 
-## Scope en privacy
-Open-source code op de door opdrachtgever opgegeven publieke repo, private gegevens blijven buiten Git. Geen daadwerkelijke quizbank in frontend, commits of Actions. Gebruikte Google Docs-revisie en export zijn enkel lokaal/privé. Sessie na 24 uur niet meer toegankelijk; feitelijke verwijdering na de quiz moet nog worden geïmplementeerd voordat daadwerkelijke deelnemersdata langdurig in productie wordt bewaard. Geen paid resource aangemaakt.
-
-## Live browsertest
-- Chromium met echte Cloudflare Worker: hostlogin, QR-afbeelding, 14 foto's op TV en mobiel vóór en na join, CSS oneindige lus, viewport 390px, weigering ongeautoriseerde/ongeldige/gestarte room, live start, vote, close en reveal: PASS.
+## Resterende aandachtspunten
+De wifi ter plaatse, de beamer, het geluid en fysieke iOS- en Android-toestellen zijn nog niet getest. De lokale reserve bevat de video's voor het tv-scherm. De interactieve quiz heeft internet nodig. Een browser kan voor geluid een tik op de videospeler eisen. De sessie is na 24 uur niet meer toegankelijk. Automatische verwijdering van de onderliggende sessiedata is nog niet ingericht. De runtime is JavaScript met een afzonderlijk getest TypeScript-referentiemodel.

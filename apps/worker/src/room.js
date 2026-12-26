@@ -1,3 +1,4 @@
+import {mayRead} from './media.js';
 import {createRoom,join,castVote,command,tick,snapshot,scores,GameError} from '../../../packages/game/engine.js';
 import {randomHex,hash,jsonBody} from './security.js';
 import {BANK} from './private-bank.js';
@@ -56,6 +57,7 @@ export class QuizRoom {
       const id=role==='player'?s.players.find(p=>p.tokenHash===tokenHash)?.id:null;
       if(role==='player'&&!id)return json({error:'NOT_AUTHORIZED'},403);
       if(!['host','display','player'].includes(role))return json({error:'NOT_AUTHORIZED'},403);
+      if(path==='/media')return mayRead(s,role,req.headers.get('x-media'))?json({ok:true}):json({error:'NOT_AUTHORIZED'},403);
       if(path==='/snapshot')return json(snapshot(s,role,id,Date.now()));
       if(path==='/ws'){
         if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'UPGRADE_REQUIRED'},426);

@@ -4,5 +4,6 @@
   "compatibility_date": "2026-12-26",
   "durable_objects": {"bindings":[{"name":"ROOM","class_name":"QuizRoom"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["QuizRoom"]}],
+  "kv_namespaces":[{"binding":"MEDIA","id":"3500650e75604537ba9613bca60bd936"}],
   "workers_dev":true
 }

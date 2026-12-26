@@ -46,3 +46,6 @@ Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoo
 4. Bij langere netwerkuitval: pauzeer live quiz, noteer laatste afgeronde vraag + laatste geëxporteerde scores; schakel over op lokale presentatie, print/handmatige formulieren. Score resterende vragen later optellen met laatste bekende stand; bij onzekere gedeeltelijke vraag laat host iedereen die vraag opnieuw op papier beantwoorden en markeer digitale poging ongeldig bij export.
 5. Bij herstel: kies expliciet hervatten of papier voortzetten, niet beide tegelijkertijd. Geen productie-debugging op de avond.
 6. Na afloop: bewaar enkel resultaten waarvoor toestemming bestaat, beëindig roomtoegang; voorgestelde bewaartermijn 7 dagen, verwijder op afzonderlijke goedkeuring. Documenteer afwijkingen.
+
+## Mediaversie 2
+Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Test een mobiele deelnemer in staande en liggende weergave. Bij 6–8 zien deelnemers eerst het fragment en pas na het openen de observatievraag. Bij 41–50 volgt na sluiten een afzonderlijke knop om de afloop te spelen. Het juiste antwoord blijft verborgen tot de quizmaster het onthult. Controleer bij gebruik van de lokale reserve de teller 25/25 en test een korte netwerkonderbreking tijdens het stemmen.

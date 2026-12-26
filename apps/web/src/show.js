@@ -1,0 +1,137 @@
+'use strict';
+// Local MP4s may override the online edition only when the file hash matches.
+// All public requests go through the active room and the server's phase check.
+const show = (() => {
+  const local = new Map();
+  const element = id => document.getElementById(id);
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let previousCue=null, current=null, reserveText='Online afspelen', importId=0;
+  const url = file => '/api/room/'+room+'/media/'+file;
+  const clipVariant = name => role==='play' && /^\d\d[ab]/.test(name) ? 's-'+name : name;
+  const groupPhotos=[0,13,1,7,0,13,1,0];
+  const photo = (n,cls='') => '<img class="team-photo '+cls+'" alt="Hellevoet 4" src="'+url('team'+n+'.webp')+'">';
+  function still(n,after=false){
+    if(n===1&&!after)return 14;
+    if(n>=41)return 12;
+    if(after)return [1,2,9,3,4,0,5,6,8,7,13,10,11,12][(n-1)%14];
+    return groupPhotos[(n-1)%groupPhotos.length];
+  }
+  async function loadReserve(event){
+    const id=++importId;
+    const files=[...event.target.files];
+    try{
+      const expected=await api('/api/host/media');
+      const count=Object.keys(expected).length;
+      const verified=new Map();
+      for(const file of files){
+        const name=file.name.toLowerCase(), target=expected[name];
+        if(!target||target.size!==file.size)continue;
+        const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+        if(id!==importId)return;
+        if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')===target.sha)verified.set(name,file);
+      }
+      if(id!==importId)return;
+      local.clear();for(const [name,file] of verified)local.set(name,file);
+      reserveText=local.size+' / '+count+' lokaal gecontroleerd'+(local.size<count?' · overige online':'');
+      if(element('fileList'))element('fileList').textContent=reserveText;
+      if(current?.failed)mount(current.name,true);
+    }catch{showToast('Lokale controle mislukt. De online versie blijft beschikbaar.')}
+  }
+  function report(message){
+    if(element('mediaStatus'))element('mediaStatus').textContent=message;
+    if(role==='display')bc?.postMessage({type:'status',label:message,id:state.question?.id,phase:state.phase});
+  }
+  function release(){
+    const old=current;current=null;
+    if(!old)return;
+    old.video.pause();old.video.removeAttribute('src');old.video.load();
+    if(old.objectURL)URL.revokeObjectURL(old.objectURL);
+    if(old.stage.isConnected){old.stage.replaceChildren();old.stage.hidden=true}
+  }
+  async function play(restart=false){
+    const item=current;
+    if(!item)return;
+    if(item.failed)return mount(item.name,true);
+    const v=item.video;
+    if(restart||v.ended)v.currentTime=0;
+    try{await v.play()}catch(e){
+      if(current!==item||e.name==='AbortError')return;
+      report('Druk op afspelen op dit scherm.');
+    }
+  }
+  function mount(name,autoplay=false,preferOnline=false){
+    const stage=element('videoSlot');
+    if(!stage)return;
+    if(!name){release();stage.hidden=true;return}
+    if(current?.stage===stage && current.name===name&&!current.failed&&!preferOnline)return;
+    release();stage.hidden=false;
+    stage.className='screen-video'+(name.startsWith('video')?' wide-video':'');
+    const v=document.createElement('video');
+    v.className='video';v.controls=true;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
+    v.muted=name!=='intro.mp4';
+    v.loop=name==='kamp.mp4'&&!reduceMotion();
+    v.setAttribute('aria-label',name==='intro.mp4'?'Don en Ad':name==='kamp.mp4'?'Kampfilm':name.endsWith('b.mp4')?'VAR-afloop':name.endsWith('a.mp4')?'VAR-aanloop':'Kijkfragment');
+    const file=!preferOnline&&local.get(name);
+    const item=current={stage,video:v,name,objectURL:file?URL.createObjectURL(file):null,failed:false};
+    const footer=document.createElement('div');footer.className='video-actions';
+    footer.innerHTML='<span id="mediaStatus" role="status">Laden…</span><button type="button" class="mini" id="replay">Opnieuw</button>';
+    stage.replaceChildren(v,footer);
+    element('replay').onclick=()=>play(true);
+    function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
+    on('loadedmetadata',()=>report('Klaar · '+Math.ceil(v.duration)+' sec'));
+    on('playing',()=>report('Speelt af'));
+    on('waiting',()=>report('Beeld laden…'));
+    on('pause',()=>{if(!v.ended)report('Gepauzeerd')});
+    on('ended',()=>{
+      report('Fragment afgelopen');
+      if(name==='intro.mp4')closeIntro();
+    });
+    on('error',()=>{
+      if(file)return mount(name,autoplay,true);
+      if(role==='display'&&!preferOnline&&/^[45]\d[ab]/.test(name))return mount('s-'+name,autoplay,true);
+      item.failed=true;report('Laden mislukt. Probeer opnieuw.');
+      element('replay').textContent='Opnieuw laden';
+    });
+    v.src=item.objectURL||url(clipVariant(name));
+    if(autoplay)play();
+  }
+  function closeIntro(){
+    release();
+    if(element('introLayer'))element('introLayer').hidden=true;
+  }
+  function cue(){
+    const event=state.cue;
+    if(!event||event.id===previousCue||role!=='display')return;
+    previousCue=event.id;
+    if(state.serverNow-event.at>15000||event.phase!==state.phase||event.questionId!==(state.question?.id??null))return;
+    if(event.action==='intro'&&state.phase==='LOBBY'){
+      element('introLayer').hidden=false;
+      if(current?.name==='intro.mp4')play(true);else mount('intro.mp4',true);
+    }
+    if(event.action==='stop'&&state.phase==='LOBBY')closeIntro();
+    if(event.action==='play')play();
+    if(event.action==='replay')play(true);
+    if(event.action==='pause')current?.video.pause();
+  }
+  function tools(){
+    return '<details class="media-tools"><summary>Lokale reserve</summary><label>Controleer de uitgepakte mediamap<input id="mediaFolder" type="file" webkitdirectory multiple></label><p id="fileList">'+esc(reserveText)+'</p></details>';
+  }
+  function bindTools(){
+    if(element('mediaFolder'))element('mediaFolder').onchange=loadReserve;
+    if(element('full'))element('full').onclick=async()=>{
+      try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+      catch{showToast('Gebruik de schermvullende modus van je browser.')}
+    };
+    if(element('endIntro'))element('endIntro').onclick=closeIntro;
+  }
+  function controls(){
+    const lobby=state.phase==='LOBBY';
+    if(!lobby&&!state.question?.media&&!['BREAK','FINISHED'].includes(state.phase)||state.phase==='STANDINGS')return '';
+    const button=(name,label,attr='')=>'<button data-cue="'+name+'" '+attr+'>'+label+'</button>';
+    return '<div class="cue-controls"><h3>Video op tv</h3><div class="actions">'+
+      (lobby?button('intro','Start intro','id="playIntro"')+button('stop','Terug naar QR'):'')+
+      button('play','Afspelen','id="playMedia"')+button('pause','Pauzeer video','id="pauseMedia"')+
+      (!lobby?button('replay','Opnieuw'):'')+'</div><small id="tvStatus" aria-live="polite"></small></div>';
+  }
+  return {mount,release,cue,photo,still,tools,bindTools,controls,reduceMotion};
+})();

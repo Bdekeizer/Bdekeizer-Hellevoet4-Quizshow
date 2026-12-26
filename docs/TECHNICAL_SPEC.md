@@ -101,3 +101,12 @@ Gebruik Cloudflare Free met SQLite DO en WebSocket Hibernation; 30 × 50 = maxim
 
 ### Lobby photo rain
 The QR join page, joined lobby and TV lobby display the 14 event photos as looping, staggered falling photo cards; no interaction is blocked. Reduced-motion mode shows stationary cards. The random live room code grants lobby-only access; unknown, expired and started rooms cannot request photo data. Photos are generated as private thumbnails and never committed. Video files remain local on the presentation computer; the folder picker checks the expected 24 filenames.
+
+### Media en mobiele weergave (december 2026)
+- Koppel 6–8 aan het gecontroleerde observatiefragment en 41–50 aan de juiste aanloop en afloop. Verberg uitvoeringsinstructies uit de brontekst. Toon het wedstrijdlabel eenmaal. Een kijkvraag verschijnt pas na het bekijken, bij het openen van de antwoorden.
+- Lever de huidige clip via de bestaande roomsessie uit een eigen private KV-namespace. Alleen de host, het gekoppelde scherm en ingeschreven spelers hebben toegang. Geen toegang tot de afloop voor reveal. Bescherm de ranges van een video op dezelfde manier als het hele bestand. Het scherm laadt de video zonder handmatig selecteren. Lokale, op inhoud gecontroleerde MP4's blijven bruikbaar als reserve.
+- De aanloop speelt eenmaal, een herhaling kan via het scherm of het dashboard. Pauzeren, antwoorden openen en stemmen vervangen geen lopende video door een nieuwe. Een VAR-afloop start pas na onthulling. Telefoon speelt op verzoek en gedempt. Bewaar de QR-lobby, voeg het teamalbum, een pauzefilm en persoonlijke tussenstanden toe.
+- Test alle vragen staand en liggend, inclusief tikdoelen, afspeelfouten, fasebeveiliging, lokale media en hervatting.
+
+### Actuele implementatie 0.2.0
+De paragrafen hierboven over de oorspronkelijk beoogde stack, uitsluitend lokale videoweergave en uitsluitend centrale weergave zijn opgevolgd door de mediaversie van december. De actuele route is GET /api/room/:code/media/:name met een speler- of hostcookie. De aparte OUTCOME-fase tussen CLOSED en REVEALED geeft de VAR-afloop vrij zonder het goede antwoord of punten te tonen. De opdracht CUE stuurt het tv-scherm via de hostverbinding aan. De tv gebruikt een ingelogde browsersessie op de presentatielaptop. De frontend en Worker zijn JavaScript. Zie README en IMPLEMENTATION_STATUS voor reproduceerbare tests en de actuele opzet.

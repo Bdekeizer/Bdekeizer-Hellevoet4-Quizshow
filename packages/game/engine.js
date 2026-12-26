@@ -69,6 +69,12 @@ export function command(s,c,now){
   if(c.expectedPhase!==s.phase||c.questionId!==(q(s)?.id??null))fail('STALE_STATE');
   const allowed=(...phases)=>{if(!phases.includes(s.phase))fail('WRONG_PHASE')};
   switch(c.type){
+    case 'CUE':{
+      const actions=s.phase==='LOBBY'?['intro','play','stop','pause']:['play','pause','replay'];
+      const available=['LOBBY','BREAK','FINISHED'].includes(s.phase)||(q(s)?.media&&s.phase!=='STANDINGS');
+      if(!available||!actions.includes(c.action))fail('INVALID_CUE');
+      s.cue={id:key,at:now,phase:s.phase,questionId:c.questionId,action:c.action};break
+    }
     case 'START':allowed('LOBBY');s.index=0;s.phase='MEDIA';break;
     case 'OPEN':{
       allowed('MEDIA');const seconds=c.seconds;
@@ -78,7 +84,8 @@ export function command(s,c,now){
     case 'PAUSE':allowed('OPEN');s.remaining=s.deadline===null?null:Math.max(0,s.deadline-now);s.deadline=null;s.phase='PAUSED';break;
     case 'RESUME':allowed('PAUSED');s.deadline=s.remaining===null?null:now+s.remaining;s.remaining=null;s.phase='OPEN';break;
     case 'CLOSE':allowed('OPEN','PAUSED');s.deadline=null;s.remaining=null;s.phase='CLOSED';break;
-    case 'REVEAL':allowed('CLOSED');s.revealed.push(q(s).id);s.phase='REVEALED';break;
+    case 'OUTCOME':allowed('CLOSED');if(!q(s).media?.after)fail('NO_OUTCOME');s.phase='OUTCOME';break;
+    case 'REVEAL':allowed('CLOSED','OUTCOME');s.revealed.push(q(s).id);s.phase='REVEALED';break;
     case 'VOID':allowed('REVEALED');if(!s.voided.includes(q(s).id))s.voided.push(q(s).id);break;
     case 'STANDINGS':allowed('REVEALED','BREAK');s.phase='STANDINGS';break;
     case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';break;
@@ -86,6 +93,7 @@ export function command(s,c,now){
     case 'KICK':allowed('LOBBY');s.players=s.players.filter(p=>p.id!==c.playerId);break;
     default:fail('INVALID_COMMAND',400);
   }
+  if(c.type!=='CUE'&&c.type!=='KICK')delete s.cue;
   s.revision++;s.commands[key]={payload:JSON.stringify(c),revision:s.revision};
   s.audit.push({type:c.type,index:s.index,at:now,revision:s.revision});
   return s.revision
@@ -93,14 +101,16 @@ export function command(s,c,now){
 /** Explicit role projection: never use spread on private question or player data. */
 export function snapshot(s,role,id,now){
   const question=q(s), revealed=question&&s.revealed.includes(question.id), host=role==='host';
-  const publicQuestion=question?{id:question.id,ordinal:question.ordinal,round:question.round,prompt:question.prompt,
-    options:question.options.map(o=>({id:o.id,label:o.label})),media:question.media?{before:question.media.before,...(revealed||host?{after:question.media.after}:{})}:null}:null;
+  const observing=!host && s.phase==='MEDIA' && question?.media?.before && !question.media.after;
+  const publicQuestion=question?{id:question.id,ordinal:question.ordinal,round:question.round,prompt:observing?'Let goed op de details.':question.prompt,fixture:question.fixture,
+    options:observing?[]:question.options.map(o=>({id:o.id,label:o.label})),media:question.media?{before:question.media.before,...(revealed||s.phase==='OUTCOME'||host?{after:question.media.after}:{})}:null}:null;
   const votes=question?s.players.filter(p=>s.votes[question.id+':'+p.id]).length:0;
   const ranking=scores(s);
   const ret={code:s.code,mode:s.mode,phase:s.phase,revision:s.revision,serverNow:now,deadline:s.deadline,remaining:s.remaining,total:50,
     count:s.players.length,voteCount:votes,question:publicQuestion,
     ownVote:id&&question?s.votes[question.id+':'+id]?.optionId??null:null,
     ownScore:id?ranking.find(p=>p.id===id)?.score??0:null};
+  if(role==='display'&&s.cue)ret.cue=s.cue;
   if(host){ret.players=s.players.map(p=>({id:p.id,name:p.name}));ret.hostAnswer=question?{id:question.correct,explanation:question.explanation}:null}
   if(revealed||host&&question){ret.result=revealed?{correct:question.correct,explanation:question.explanation,void:s.voided.includes(question.id),
     distribution:question.options.map(o=>({id:o.id,count:s.players.filter(p=>s.votes[question.id+':'+p.id]?.optionId===o.id).length}))}:null}
