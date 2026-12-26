@@ -20,7 +20,7 @@ const show = (() => {
     const id=++importId;
     const files=[...event.target.files];
     try{
-      const expected=await api('/api/host/media');
+      const expected=await api('/api/room/'+room+'/media-manifest');
       const count=Object.keys(expected).length;
       const verified=new Map();
       for(const file of files){
@@ -56,7 +56,10 @@ const show = (() => {
     if(restart||v.ended)v.currentTime=0;
     try{await v.play()}catch(e){
       if(current!==item||e.name==='AbortError')return;
-      report('Druk op afspelen op dit scherm.');
+      if(e.name==='NotAllowedError'&&item.name==='intro.mp4'){
+        item.unlock.hidden=false;
+        report('Start de intro op de tv om geluid toe te staan.');
+      }else report('Druk op afspelen op dit scherm.');
     }
   }
   function mount(name,autoplay=false,preferOnline=false){
@@ -75,11 +78,16 @@ const show = (() => {
     const item=current={stage,video:v,name,objectURL:file?URL.createObjectURL(file):null,failed:false};
     const footer=document.createElement('div');footer.className='video-actions';
     footer.innerHTML='<span id="mediaStatus" role="status">Laden…</span><button type="button" class="mini" id="replay">Opnieuw</button>';
-    stage.replaceChildren(v,footer);
+    const unlock=document.createElement('button');
+    unlock.id='startSound';unlock.className='primary';unlock.hidden=true;
+    unlock.textContent='Start intro met geluid';
+    unlock.onclick=()=>{v.muted=false;play()};
+    item.unlock=unlock;
+    stage.replaceChildren(v,footer,unlock);
     element('replay').onclick=()=>play(true);
     function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
-    on('loadedmetadata',()=>report('Klaar · '+Math.ceil(v.duration)+' sec'));
-    on('playing',()=>report('Speelt af'));
+    on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar · '+Math.ceil(v.duration)+' sec')});
+    on('playing',()=>{unlock.hidden=true;report('Speelt af')});
     on('waiting',()=>report('Beeld laden…'));
     on('pause',()=>{if(!v.ended)report('Gepauzeerd')});
     on('ended',()=>{
@@ -89,7 +97,7 @@ const show = (() => {
     on('error',()=>{
       if(file)return mount(name,autoplay,true);
       if(role==='display'&&!preferOnline&&/^[45]\d[ab]/.test(name))return mount('s-'+name,autoplay,true);
-      item.failed=true;report('Laden mislukt. Probeer opnieuw.');
+      unlock.hidden=true;item.failed=true;report('Laden mislukt. Probeer opnieuw.');
       element('replay').textContent='Opnieuw laden';
     });
     v.src=item.objectURL||url(clipVariant(name));

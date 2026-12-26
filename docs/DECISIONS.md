@@ -4,3 +4,8 @@
 
 ## Media v2
 De keuze voor uitsluitend lokale video is vervangen door automatisch afspelen vanuit afgeschermde Workers KV. Het lokale pakket blijft een reserve. De online VAR wordt in 1080p op de tv en in 540p op telefoons aangeboden. De drie kijkvragen zijn bevestigd met de bronlinks en de beelden. De tv toont een VAR-afloop in een afzonderlijke fase vóór het tonen van de oplossing. Cliënten kunnen alleen het fragment van hun huidige fase ophalen. De quizmaster kan het scherm ook vanaf een ingelogde telefoon bedienen. De eerdere verwijzing naar BroadcastChannel geldt nog voor lokale statusfeedback.
+
+## Speelbaarheid en betrouwbaarheid 0.3.0
+Een presentatielaptop krijgt een eigen leesrecht voor één spel. Alleen de quizmaster kan een koppeling maken. Een nieuwe koppeling vervangt de vorige ongebruikte koppeling. De server bewaart alleen de hash en accepteert deze eenmalig. De browser verwijdert het fragment uit de adresbalk en krijgt een afgeschermde cookie. Uitloggen verwijdert de hostcookie in die browser. De gekoppelde tv blijft bruikbaar tot het spel verloopt.
+
+WebSockets blijven de primaire verbinding. Bij uitval haalt de browser ongeveer elke twee seconden de status op en probeert hij de verbinding te herstellen. Lokaal bewaren we alleen de vorige spelcode per rol. Een stem krijgt pas een vinkje na ontvangst door de server. Het klassement en de stemverdeling worden eenmaal per update berekend. De uitslag van een VAR-vraag is pas na de aparte afloopfase vrij te geven.

@@ -49,3 +49,9 @@ Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoo
 
 ## Mediaversie 2
 Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Test een mobiele deelnemer in staande en liggende weergave. Bij 6–8 zien deelnemers eerst het fragment en pas na het openen de observatievraag. Bij 41–50 volgt na sluiten een afzonderlijke knop om de afloop te spelen. Het juiste antwoord blijft verborgen tot de quizmaster het onthult. Controleer bij gebruik van de lokale reserve de teller 25/25 en test een korte netwerkonderbreking tijdens het stemmen.
+
+## Repetitie 0.3.0
+1. Open op een telefoon de quizmasterpagina en koppel met **Andere tv koppelen** een afzonderlijke laptop. Controleer de QR-code en gebruik **Start intro met geluid** als de browser daarom vraagt.
+2. Scan als deelnemer. Vergrendel tijdens de quiz kort het scherm en open daarna de quiz opnieuw in dezelfde browser. Controleer naam, keuze en punten. Controleer bij een toestel zonder WebSocket of de melding **Via reserveverbinding** verschijnt en stemmen werkt.
+3. Controleer de uitslag van een juiste, foute en onbeantwoorde vraag. Bekijk de paginawisseling in het klassement, controleer gelijke plaatsen en gebruik de knoppen op de tv.
+4. De lokale test `tests/reliability_browser.py` gebruikt aparte browsercontexten voor de rollen. Test voor de avond daarnaast op fysieke telefoons, op het netwerk ter plaatse en met de echte geluidsinstallatie.

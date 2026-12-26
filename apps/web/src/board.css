@@ -1,0 +1,81 @@
+/* The first row on a TV page can be any rank. Gold follows the actual leaders. */
+.board-rows.ranking{display:grid;gap:7px;min-width:0}
+.board-rows .rank{
+  display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:.55em;align-items:center;
+  padding:.55em .85em .55em .35em;min-height:54px;border:1px solid #365173;border-radius:12px;
+  color:var(--text);background:linear-gradient(110deg,#1c385d,#112847);line-height:1.15;
+  font-size:clamp(16px,1.3vw,22px);font-variant-numeric:tabular-nums
+}
+.board-rows .rank.leader{color:#ffe7a7;background:linear-gradient(115deg,#533f1e,#352a19);border-color:#d8aa4d}
+.board-rows .rank.own{border-color:var(--green);box-shadow:inset 4px 0 var(--green)}
+.board-rows .rank.own:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.rank-number{text-align:center;font-size:1.12em;line-height:1.16;font-weight:900}
+.rank-number small{display:block;font-size:max(10px,.54em);font-weight:600;margin-top:3px}
+.rank-name{font-weight:700;overflow-wrap:anywhere;min-width:0}
+.rank-tag{
+  display:inline-block;padding:3px 6px;margin-left:7px;border-radius:5px;
+  background:var(--green);color:var(--navy);font-size:.77em;font-weight:900
+}
+.board-rows .points{white-space:nowrap;font-weight:900}
+.board-rows .points small{font-size:.75em;font-weight:600}
+.board-table,.board-feature{min-width:0}
+.board-head,.board-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.board-head{justify-content:space-between;margin-bottom:12px}
+.board-head h2{margin:0;font-size:clamp(20px,1.68vw,32px);letter-spacing:-.03em}
+.board-pager{gap:6px;color:var(--muted);font-variant-numeric:tabular-nums}
+.board-pager button{min-width:44px;padding-inline:10px;color:var(--text)}
+#rankPage{margin-right:6px}
+#rankToggle{min-width:8.5em}
+#rankPrev,#rankNext{font-size:20px;line-height:1}
+.board .eyebrow{margin:0}
+.board-feature .score-image{
+  background:#0c1b33;box-shadow:0 12px 32px #0004;border:3px solid #f8f2e8;
+  width:auto;max-width:100%;margin-inline:auto
+}
+
+/* Eight rows, controls and full names fit on the club's presentation screen. */
+.display .board{
+  grid-template-columns:minmax(0,40fr) minmax(0,60fr);align-items:start;
+  gap:3vw;padding-top:1.6svh
+}
+.display .board-feature{padding-top:2svh}
+.display .board .eyebrow{font-size:clamp(14px,1.3vw,24px)}
+.display .board h1{
+  color:#ffe7a7;font-size:clamp(32px,min(3.9vw,6.2svh),75px);
+  margin:.28em 0;line-height:1.16;overflow-wrap:anywhere;letter-spacing:-.035em
+}
+.display .board-lead{font-size:clamp(19px,1.7vw,34px);font-weight:800;margin:0 0 3svh}
+.display .board :is(.score-image,.video){max-height:39svh}
+.display .board-rows{gap:.9svh}
+.display .board-rows .rank{font-size:clamp(15px,min(1.7vw,3svh),32px);min-height:8.2svh;padding-block:.16em}
+@media(min-width:1500px){
+  .board-pager,.board-pager .mini{font-size:1.1rem}
+}
+@media(max-width:1080px),(max-height:660px){
+  .display .board{gap:2vw;padding-top:0}
+  .display .board-feature{padding-top:.75svh}
+  .display .board-lead{margin-bottom:1.75svh}
+  .display .board-head{margin-bottom:8px}
+  .display .board-pager{font-size:.86rem}
+  .display .board-rows .rank{font-size:clamp(14px,min(1.6vw,2.7svh),20px);min-height:7.8svh}
+}
+@media(max-width:840px){
+  .display .board{grid-template-columns:1fr;gap:18px}
+  .display .board-feature{padding-top:0}
+  .display .board :is(.score-image,.video){max-height:24svh}
+  .display .board-rows .rank{min-height:46px;font-size:16px;padding-block:6px}
+}
+
+/* Keep the player's score above the fold, including for the last team. */
+.play .board-feature{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:6px 0 18px}
+.own-summary{flex:1 1 190px;min-width:0}
+.play .own-summary h1{font-size:clamp(27px,6.8vw,42px);line-height:1.16;margin:8px 0 10px;letter-spacing:-.035em}
+.own-name{font-size:1.08rem;font-weight:750;overflow-wrap:anywhere}
+.own-totals{color:var(--muted);margin:5px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+.own-totals strong{color:var(--green)}
+.play .board-feature .score-image{max-width:33%;max-height:154px;border-radius:9px;margin:0}
+.play .board-feature .screen-video{width:100%}
+.play .board-feature .video{max-height:30svh}
+.play .board-head{margin-bottom:9px}
+.play .board-rows .rank{font-size:16px;padding:.55em .72em .55em .2em;gap:.45em}
+.play #rankJump{padding-inline:10px}

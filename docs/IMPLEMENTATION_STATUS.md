@@ -1,5 +1,14 @@
 # Implementatiestatus • 26 december 2026
 
+## Release 0.3.0
+De quizmaster kan een ander toestel koppelen met een eenmalige tv-link. De tv heeft alleen leesrechten. Bij een onderbroken liveverbinding blijft het scherm via HTTP bijwerken. De eigen keuze, punten en positie zijn op de telefoon zichtbaar. Op de tv komen alle namen voorbij. De server berekent elke ranglijst één keer per update en vereist de aparte VAR-afloop.
+
+### Lokale verificatie
+- De 23 unit- en domeintests en vijf integratietests slaagden. Integratie is met de demo en met de besloten vragenbank herhaald.
+- In Chromium zijn alle 50 vragen met 23 videofragmenten doorlopen op 360 × 640, 390 × 844 en 844 × 390. De geblokkeerde intro is met een gesimuleerde afspeelblokkade en vervolgens een echte klik getest.
+- De proef met 25 deelnemers omvatte een afzonderlijk tv-scherm, een afgewezen tweede koppelpoging, opnieuw scannen, verwijderen uit de lobby, stemmen zonder WebSocket, gedeelde tweede plaatsen, alle tv-pagina’s en uitloggen.
+- De productieproef hieronder betreft de vorige versie. De fysieke apparatuur en het netwerk op locatie blijven aparte repetitiepunten.
+
 ## Release 0.2.0
 De productieversie draait op Cloudflare Workers met een SQLite Durable Object per kamer en een afgeschermde KV-namespace voor de media. In Git staan uitsluitend de code, tests en documentatie. De quizmaster kiest het tempo. Bij openen en stemmen blijft de speler gemonteerd. De VAR heeft een afzonderlijke afloopfase vóór de score. De website gebruikt een kleine mobiele videoversie en biedt een optionele gecontroleerde lokale reserve op de tv.
 

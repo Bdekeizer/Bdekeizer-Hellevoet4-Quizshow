@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoom,join,command,castVote,tick,snapshot,scores,validateBank} from '../packages/game/engine.js';
+import {createRoom,join,command,castVote,tick,snapshot,scores,createProjector,validateBank} from '../packages/game/engine.js';
 import {qrSvg} from '../vendor/qr.js';
 const bank={version:'demo',questions:Array.from({length:50},(_,i)=>({id:'q'+String(i+1).padStart(2,'0'),ordinal:i+1,round:i<10?1:i<30?2:i<40?3:4,prompt:'Demo '+(i+1),options:[{id:'A',label:'One'},{id:'B',label:'Two'}],correct:'B',explanation:'SECRET_ANSWER'}))};
 const init=()=>createRoom('DEMO',bank,'individual',0);
@@ -31,6 +31,9 @@ test('VAR separates run-up, outcome and correct option, including after reconnec
  assert.equal(mayRead(s,'host','41b.mp4'),false);
  assert.equal(mayRead(s,'display','41a.mp4'),true);
  cmd(s,'OPEN',0,{seconds:null});cmd(s,'CLOSE');
+ assert.throws(()=>cmd(s,'REVEAL'),/OUTCOME_REQUIRED/);
+ assert.equal(s.phase,'CLOSED');
+ assert.deepEqual(s.revealed,[]);
  assert.equal(mayRead(s,'player','s-41b.mp4'),false);
  assert.equal(snapshot(s,'player',null,2).question.media.after,undefined);
  cmd(s,'OUTCOME');
@@ -66,4 +69,63 @@ test('TV cue is scoped to display and expires on phase change',()=>{
  assert.equal(snapshot(s,'player',null,10).cue,undefined);
  cmd(s,'START',20);assert.equal(snapshot(s,'display',null,20).cue,undefined);
  assert.throws(()=>cmd(s,'CUE',30,{action:'intro'}),/INVALID_CUE/);
+});
+
+test('one projection per revision isolates player scores and post-reveal feedback',()=>{
+ const s=init();
+ for(const [name,id] of [['Blue','p1'],['Green','p2'],['Red','p3']])join(s,name,id,'private-'+id);
+ cmd(s,'START');cmd(s,'OPEN',0,{seconds:null});
+ vote(s,'p1','B');vote(s,'p2','A');
+ const open=createProjector(s,2);
+ const one=open('player','p1'), two=open('player','p2');
+ assert.equal(one.ownName,'Blue');
+ assert.equal(one.ownVote,'B');
+ assert.equal(two.ownVote,'A');
+ assert.equal(one.ownScore,0);
+ assert.equal(one.voteCount,2);
+ assert.equal(open('host').hostAnswer.id,'B');
+ for(const view of [one,two,open('display'),open('player','p3')]){
+  for(const key of ['ownRank','ownDelta','ownCorrect','ranking','hostAnswer','result'])assert.ok(!(key in view));
+  assert.doesNotMatch(JSON.stringify(view),/private-|SECRET_ANSWER/);
+ }
+ cmd(s,'CLOSE');cmd(s,'REVEAL');
+ const after=createProjector(s,4);
+ assert.equal(after('player','p1').ownDelta,100);
+ assert.equal(after('player','p2').ownDelta,0);
+ assert.equal(after('player','p3').ownDelta,0);
+ assert.equal(after('player','p1').ownScore,100);
+ assert.equal(after('display','p1').ownDelta,undefined);
+ assert.equal(after('display','p1').ownName,undefined);
+ assert.equal(after('player','p1').ownRank,undefined);
+ assert.deepEqual(after('display').result.distribution,[{id:'A',count:1},{id:'B',count:1}]);
+ assert.deepEqual(open('player','p1'),one);
+ cmd(s,'VOID');
+ const invalid=snapshot(s,'player','p1',6);
+ assert.equal(invalid.ownDelta,0);
+ assert.equal(invalid.ownScore,0);
+ assert.equal(invalid.result.void,true);
+});
+
+test('correct counts and tied ranks are private until standings, survive reload and exclude voided answers',()=>{
+ const s=init();
+ for(const [name,id] of [['Team Z','z'],['Team A','a'],['Team M','m']])join(s,name,id,'secret-'+id);
+ cmd(s,'START');cmd(s,'OPEN',0,{seconds:null});vote(s,'m');
+ cmd(s,'CLOSE');cmd(s,'REVEAL');cmd(s,'VOID');cmd(s,'NEXT');
+ cmd(s,'OPEN',1,{seconds:null});vote(s,'z');vote(s,'a');
+ cmd(s,'CLOSE');cmd(s,'REVEAL');cmd(s,'STANDINGS');
+ for(const phase of ['STANDINGS','FINISHED']){
+  const restored=structuredClone(s);restored.phase=phase;
+  const project=createProjector(restored,10);
+  const a=project('player','a'),m=project('player','m');
+  assert.equal(a.ownRank,1);assert.equal(a.ownCorrect,1);assert.equal(m.ownRank,3);assert.equal(m.ownCorrect,0);
+  assert.equal(a.ownDelta,undefined);
+  assert.deepEqual(a.ranking.map(p=>[p.name,p.rank]),[['Team A',1],['Team Z',1],['Team M',3]]);
+  assert.ok(a.ranking.every(p=>!('id' in p)));
+  assert.equal(project('host').ranking[0].id,'a');
+  assert.equal(project('display').ownRank,undefined);
+  assert.deepEqual(snapshot(restored,'player','a',10),a);
+ }
+ cmd(s,'BREAK');
+ assert.equal(snapshot(s,'player','a',11).ownRank,undefined);
+ assert.equal(snapshot(s,'player','a',11).ownCorrect,undefined);
 });

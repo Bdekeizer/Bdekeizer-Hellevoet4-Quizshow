@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../apps/worker/src/index.js';
+import worker,{QuizRoom} from '../apps/worker/src/index.js';
+import {createRoom} from '../packages/game/engine.js';
+import {demoBank} from '../scripts/demo-bank.mjs';
 import {localEnv} from '../scripts/local-env.mjs';
 const env=localEnv('synthetic-test-secret-not-production'),origin='https://test.example';
 async function req(path,body,cookie='',headers={}){
@@ -53,4 +55,105 @@ test('private album and stream authorize before bytes, range and host-only intro
  assert.equal(intro.status,206);assert.equal(intro.data,'ab');
  assert.equal((await req(base+'/media/team0.webp',undefined,player)).status,200);
  assert.equal((await req(base+'/media/kamp.mp4',undefined,player)).status,403);
+});
+
+test('one-use TV pairing authorizes only read access in the selected room',async()=>{
+ const secret='synthetic-test-secret-not-production';
+ const auth=await req('/api/login',{password:secret});
+ const room=async()=>'/api/room/'+(await req('/api/host/create',{mode:'team'},auth.cookie)).data.code;
+ const first=await room(),second=await room();
+ const player=(await req(first+'/join',{name:'Kijker'})).cookie;
+ assert.equal((await req(first+'/pair',{},player)).status,403);
+ assert.equal((await req(first+'/pair',{},auth.cookie,{Origin:'https://other.invalid'})).status,403);
+ const issue=async()=>{const r=await req(first+'/pair',{},auth.cookie);assert.equal(r.status,200);return r.data};
+ const old=await issue(),fresh=await issue();
+ assert.notEqual(old.token,fresh.token);
+ assert.ok(fresh.expiresAt>Date.now()&&fresh.expiresAt<=Date.now()+300000);
+ assert.equal((await req(first+'/claim',{token:old.token})).status,403);
+ assert.equal((await req(second+'/claim',{token:fresh.token})).status,403);
+ assert.equal((await req(first+'/claim',{token:fresh.token},'',{Origin:'https://other.invalid'})).status,403);
+ const replies=await Promise.all([1,2].map(()=>req(first+'/claim',{token:fresh.token})));
+ assert.deepEqual(replies.map(r=>r.status).sort(),[200,403]);
+ const tv=replies.find(r=>r.status===200).cookie;
+ assert.match(tv,/^tv_[A-F0-9]{10}=/);
+ const screen=first+'/snapshot?role=display';
+ assert.equal((await req(screen,undefined,player)).status,403);
+ assert.equal((await req(screen,undefined,auth.cookie)).status,200);
+ assert.equal((await req(screen,undefined,tv)).status,200);
+ assert.equal((await req(first+'/qr',undefined,tv)).status,200);
+ assert.equal((await req(first+'/media-manifest',undefined,tv)).status,200);
+ assert.equal((await req(first+'/media-manifest',undefined,player)).status,403);
+ assert.equal((await req(first+'/snapshot?role=host',undefined,tv)).status,403);
+ assert.equal((await req(first+'/results',undefined,tv)).status,403);
+ assert.equal((await req(first+'/command',{type:'START'},tv)).status,403);
+ assert.equal((await req(first+'/vote',{},tv)).status,403);
+ assert.equal((await req(first+'/pair',{},tv)).status,403);
+ assert.equal((await req(first+'/ws?role=display',undefined,tv)).status,426);
+ assert.equal((await req(first+'/ws?role=host',undefined,tv,{Origin:origin,Upgrade:'websocket'})).status,403);
+ const borrowed=tv.replace(first.slice(-10),second.slice(-10));
+ assert.equal((await req(second+'/snapshot?role=display',undefined,borrowed)).status,403);
+ const renamed='host='+tv.split('=')[1];
+ assert.equal((await req('/api/host/session',undefined,renamed)).data.authenticated,false);
+ assert.equal((await req('/api/host/create',{mode:'team'},renamed)).status,403);
+ env.MEDIA={get:async()=>new Uint8Array([97,98,99]).buffer};
+ assert.equal((await req(first+'/media/intro.mp4',undefined,tv)).status,200);
+ assert.equal((await req(first+'/media/41b.mp4',undefined,tv)).status,403);
+ assert.equal((await req(second+'/media/intro.mp4',undefined,borrowed)).status,403);
+ const start={type:'START',expectedPhase:'LOBBY',questionId:null,commandId:'start-pairing-test'};
+ assert.equal((await req(first+'/command',start,auth.cookie)).status,200);
+ const snapshot=(await req(screen,undefined,tv)).data;
+ assert.equal(snapshot.phase,'MEDIA');assert.equal(snapshot.hostAnswer,undefined);
+ assert.ok(!JSON.stringify(snapshot).includes(fresh.token));
+ assert.equal((await req(first+'/media/intro.mp4',undefined,tv)).status,403);
+ assert.equal((await req('/api/logout',{},auth.cookie,{Origin:'https://other.invalid'})).status,403);
+ const logout=await req('/api/logout',{},auth.cookie);
+ assert.equal(logout.cookie,'host=');
+ assert.equal((await req('/api/host/session',undefined,logout.cookie)).data.authenticated,false);
+});
+
+test('expired pairing link, TV room and host fail closed at their exact deadlines',async t=>{
+ const start=Date.now();t.mock.timers.enable({apis:['Date'],now:start});
+ const host=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
+ const base='/api/room/'+(await req('/api/host/create',{mode:'team'},host)).data.code;
+ const link=(await req(base+'/pair',{},host)).data;
+ t.mock.timers.setTime(link.expiresAt);
+ assert.equal((await req(base+'/claim',{token:link.token})).data.error,'INVALID_PAIR');
+ const token=(await req(base+'/pair',{},host)).data.token;
+ const tv=(await req(base+'/claim',{token})).cookie;
+ t.mock.timers.setTime(start+43200000);
+ assert.equal((await req(base+'/snapshot?role=host',undefined,host)).status,403);
+ assert.equal((await req(base+'/snapshot?role=display',undefined,tv)).status,200);
+ t.mock.timers.setTime(start+86400000);
+ assert.equal((await req(base+'/snapshot?role=display',undefined,tv)).status,403);
+ assert.equal((await req(base+'/intro-photos')).status,410);
+});
+
+test('room alarm alternates between vote deadline and socket expiry without sending stale data',async t=>{
+ const start=Date.now(),end=start+86400000;
+ t.mock.timers.enable({apis:['Date'],now:start});
+ let alarmAt=0;
+ const sockets=[];
+ const socket=(role,expiresAt)=>{
+   const ws={sent:[],closed:null,deserializeAttachment:()=>({role,id:null,expiresAt}),
+     close(code){this.closed=code},send(message){this.sent.push(message)}};
+   sockets.push(ws);return ws;
+ };
+ const host=socket('host',start+5000);
+ const tv=socket('display',end);
+ const old=socket('host',undefined);
+ const s=createRoom('0123456789',demoBank,'team',start);
+ s.phase='OPEN';s.index=0;s.deadline=start+1000;
+ const room=new QuizRoom({getWebSockets:()=>sockets.filter(ws=>!ws.closed),
+   storage:{sql:{exec:()=>[]},setAlarm:async at=>{alarmAt=at}}},{});
+ room.read=()=>s;room.write=()=>{};
+ await room.syncAlarm(s);assert.equal(alarmAt,start+1000);assert.equal(old.closed,1008);
+ t.mock.timers.setTime(alarmAt);
+ await room.alarm();assert.equal(s.phase,'CLOSED');assert.equal(alarmAt,start+5000);
+ assert.equal(JSON.parse(host.sent[0]).hostAnswer.id,'B');assert.equal(JSON.parse(tv.sent[0]).hostAnswer,undefined);
+ t.mock.timers.setTime(alarmAt);
+ await room.alarm();assert.equal(host.closed,1008);assert.equal(alarmAt,end);
+ const expired=socket('host',Date.now());
+ room.broadcast(s);assert.equal(expired.closed,1008);assert.equal(expired.sent.length,0);
+ assert.equal(host.sent.length,1);assert.equal(tv.sent.length,2);
+ t.mock.timers.setTime(end);await room.alarm();assert.equal(tv.closed,1008);
 });

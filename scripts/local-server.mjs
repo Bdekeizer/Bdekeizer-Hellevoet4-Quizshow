@@ -37,7 +37,8 @@ server.on('upgrade',async(req,socket)=>{
   await deliver(first);
   const timer=setInterval(async()=>{if(busy||socket.destroyed)return;busy=true;try{const r=await get();if(!r.ok)socket.destroy();else await deliver(r)}catch{socket.destroy()}finally{busy=false}},250);
   socket.on('close',()=>clearInterval(timer));socket.on('error',()=>socket.destroy());
-  socket.on('data',data=>{if((data[0]&15)===8)socket.end()});
+  socket.on('data',data=>{if((data[0]&15)===8)socket.end();
+    else if((data[0]&15)===1)frame(socket,'pong')});
  }catch{socket.destroy()}
 });
 server.listen(port,'127.0.0.1',()=>console.log('Loopback preview: '+origin+'/host'+(process.env.HOST_KEY?' (uses HOST_KEY)':' | temporary host key: '+key)));

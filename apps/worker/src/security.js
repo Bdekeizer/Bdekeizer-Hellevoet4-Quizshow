@@ -9,3 +9,19 @@ export function cookie(req,name){return (req.headers.get('Cookie')||'').split(';
 export const setCookie=(name,value,maxAge=43200)=>name+'='+value+'; Path=/; Max-Age='+maxAge+'; HttpOnly; Secure; SameSite=Strict';
 export function sameOrigin(req){return req.headers.get('Origin')===new URL(req.url).origin}
 export async function jsonBody(req){const text=await req.text();if(text.length>4096)throw Object.assign(new Error('PAYLOAD_TOO_LARGE'),{status:413});try{const data=JSON.parse(text);if(!data||typeof data!=='object'||Array.isArray(data))throw Error();return data}catch{throw Object.assign(new Error('INVALID_JSON'),{status:400})}}
+
+// Bind the TV's capability to its role, room and expiry. It cannot be used as a host cookie.
+export async function displayCookie(code,secret,expiresAt,now){
+  const payload=expiresAt+'.'+randomHex();
+  const token=payload+'.'+await sign('display:'+code+':'+payload,secret);
+  const maxAge=Math.max(0,Math.ceil((expiresAt-now)/1000));
+  return 'tv_'+code+'='+token+'; Path=/api/room/'+code+'/; Max-Age='+maxAge+'; HttpOnly; Secure; SameSite=Strict';
+}
+export async function displayExpiry(req,code,secret,now){
+  if(!secret)return 0;
+  const token=cookie(req,'tv_'+code);
+  const m=/^(\d{13})\.([a-f0-9]{48})\.([a-f0-9]{64})$/.exec(token);
+  if(!m||Number(m[1])<=now)return 0;
+  const expected=await sign('display:'+code+':'+m[1]+'.'+m[2],secret);
+  return equal(m[3],expected)?Number(m[1]):0;
+}
