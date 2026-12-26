@@ -9,6 +9,7 @@ async function hostHome(){
   const session=await api('/api/host/session');
   if(!session.authenticated)return login();
   const saved=savedRoom('host');
+  try{autoOpen=localStorage.getItem('h4-auto-open')!=='false'}catch{}
   app.innerHTML=shell('<section class="hero"><p class="eyebrow">Quizmaster</p><h1>Spel starten</h1>'+
     '<div class="form"><label for="mode">Spelmodus</label><select id="mode"><option value="individual">Iedereen individueel</option>'+
     '<option value="team">Eén toestel per team</option></select><button class="primary" id="create">Nieuwe sessie aanmaken</button>'+
@@ -72,6 +73,7 @@ function hostControls(){
 function hostPanel(){
   switch(state.phase){
     case 'LOBBY':return '<h2>Lobby · '+room+'</h2><p class="metric">'+state.count+(state.count===1?' deelnemer':' deelnemers')+'</p>'+
+      '<a class="mini player-test" href="/join/'+room+'" target="_blank" rel="noopener">Open als speler ↗</a>'+
       '<button class="mini" id="copyJoin">Kopieer spelerslink</button><div class="participants">'+
       state.players.map(p=>'<button class="pill" data-kick="'+p.id+'" title="Verwijder deelnemer">'+esc(p.name)+' ×</button>').join('')+'</div>';
     case 'STANDINGS':case 'FINISHED':return '<h2>'+esc(phases[state.phase])+'</h2>'+ranking();
@@ -82,15 +84,17 @@ function hostPanel(){
 }
 function renderHost(){
   const lobby=state.phase==='LOBBY',scores=['FINISHED','STANDINGS'].includes(state.phase);
-  const timer=['LOBBY','MEDIA'].includes(state.phase)
+  const timer=state.phase!=='FINISHED'&&state.phase!=='OPEN'&&state.phase!=='PAUSED'&&state.phase!=='CLOSED'&&state.phase!=='OUTCOME'
     ?'<label for="duration">Antwoordtijd</label><select id="duration"><option value="0">Geen timer</option><option value="15">15 sec</option>'+
       '<option value="30">30 sec</option><option value="45">45 sec</option><option value="60">60 sec</option></select>':'';
+  const autoOption=lobby||['REVEALED','STANDINGS','BREAK'].includes(state.phase)&&state.phase!=='FINISHED'
+    ?'<label class="auto-open"><input type="checkbox" id="autoOpen" '+(autoOpen?'checked':'')+'> Tekstvragen direct openen</label>':'';
   const tally=lobby||scores||state.phase==='BREAK'?'':'<p class="tally"><strong id="votes"></strong> antwoorden</p>';
   const toolbar='<div class="actions host-toolbar"><strong class="eyebrow">'+esc(phases[state.phase])+'</strong>'+
     '<a class="inline-link" href="/display/'+room+'" target="_blank" rel="noopener">Open tv-scherm ↗</a>'+
     '<button class="mini" id="pairTV">Andere tv koppelen</button></div>';
   app.innerHTML=shell(toolbar+'<div class="hostlayout"><section class="card">'+hostPanel()+'</section>'+
-    '<aside class="card"><h2>Bediening</h2>'+timer+tally+'<div class="host-actions">'+hostControls()+'</div>'+show.controls()+
+    '<aside class="card"><h2>Bediening</h2>'+timer+autoOption+tally+'<div class="host-actions">'+hostControls()+'</div>'+show.controls()+
     '<a class="inline-link small" href="/api/room/'+room+'/results">Exporteer scores (CSV)</a></aside></div>'+
     (!lobby&&!scores?'<details class="card host-scores"><summary>Scores bekijken</summary>'+ranking()+'</details>':''),
     'host',status()+logoutButton);
@@ -101,6 +105,8 @@ function renderHost(){
     try{await navigator.clipboard.writeText(url);showToast('Spelerslink gekopieerd')}
     catch{window.prompt('Kopieer de spelerslink',url)}
   };
+  const auto=document.querySelector('#autoOpen');
+  if(auto)auto.onchange=()=>{autoOpen=auto.checked;try{localStorage.setItem('h4-auto-open',String(autoOpen))}catch{}};
   const select=document.querySelector('#duration');
   if(select){select.value=String(seconds);select.onchange=()=>seconds=Number(select.value)}
   document.querySelectorAll('[data-command]').forEach(el=>el.onclick=busy(async()=>{
@@ -113,7 +119,7 @@ function renderHost(){
   document.querySelectorAll('[data-cue]').forEach(el=>el.onclick=busy(()=>sendCommand('CUE',{action:el.dataset.cue})));
 }
 async function sendCommand(type,extra={}){
-  const payload={type,commandId:crypto.randomUUID(),expectedPhase:state.phase,questionId:state.question?.id??null,seconds:seconds||null,...extra};
+  const payload={type,commandId:crypto.randomUUID(),expectedPhase:state.phase,questionId:state.question?.id??null,seconds:seconds||null,...(['START','NEXT'].includes(type)?{autoOpen}:{}),...extra};
   try{
     const reply=await api('/api/room/'+room+'/command',payload);
     if(!connected&&state&&state.revision<reply.revision)await roomSync.refresh();

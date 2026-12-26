@@ -5,9 +5,9 @@ Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudf
 ## De quiz spelen
 
 1. Open op de telefoon of presentatielaptop `/host`, log in en maak een nieuwe spelronde aan. Kies één toestel per speler of per team.
-2. Kies **Andere tv koppelen** als je de quiz op je telefoon bedient. Open de eenmalige tv-link binnen vijf minuten op de presentatielaptop. De tv kan alleen dit spel weergeven en blijft ook na herladen gekoppeld. Op dezelfde laptop werkt ook **Open tv-scherm**. Kies **Volledig scherm**. Laat spelers de QR-code scannen of deel de aparte **spelerslink** uit de lobby.
+2. Kies **Andere tv koppelen** als je de quiz op je telefoon bedient. Open de eenmalige tv-link binnen vijf minuten op de presentatielaptop. De tv kan alleen dit spel weergeven en blijft ook na herladen gekoppeld. Op dezelfde laptop werkt ook **Open tv-scherm**. Kies **Volledig scherm**. Laat spelers de QR-code scannen of deel de aparte **Speel mee (test)**-link in het dashboard. Die opent een aparte deelnemerstab, ook op dezelfde laptop.
 3. De video's laden vanzelf. Als reserve kun je in de tv-lobby de uitgepakte map van mediapakket v2 selecteren. De tv controleert de inhoud van 25 MP4's. Een oude of verkeerde clip wordt overgeslagen en de online versie wordt gebruikt. Het spel zelf heeft internet nodig.
-4. Met **Start intro** speel je de introductie op de tv af. Bij geblokkeerd geluid verschijnt op de tv de knop **Start intro met geluid**. De tv keert na afloop terug naar de QR-code. **Start quiz** sluit nieuwe inschrijvingen.
+4. Met **Start intro** speel je de introductie op de tv af. Bij geblokkeerd geluid verschijnt op de tv de knop **Start intro met geluid**. De tv keert na afloop terug naar de QR-code. **Start quiz** sluit nieuwe inschrijvingen en opent de antwoordknoppen van de eerste tekstvraag direct. Laat **Tekstvragen direct openen** aanstaan, of zet dit uit voor handmatige timing.
 5. Bij 6–8 wordt eerst het hele fragment getoond. **Open antwoorden** maakt de observatievraag en de keuzes zichtbaar. Mobiele spelers kunnen het fragment zelf gedempt bekijken. Gebruik de afspeelknoppen om zo nodig te herhalen.
 6. Laat bij 41–50 de aanloop afspelen. Kies **Open antwoorden**, **Sluit antwoorden**, **Speel VAR-afloop** en pas daarna **Onthul antwoord**. De server toont de oplossing en berekent de punten bij die laatste stap. Elk goed antwoord is 100 punten waard. Gelijke scores delen dezelfde rang.
 7. Toon tussenstanden en pauzes naar keuze. De pauzefilm herhaalt zich op de tv en verschijnt ook bij de eindstand. Exporteer de scores als CSV. Een sessie is 24 uur toegankelijk. Gebruik **Uitloggen** om de actieve quizmastercookie op dit toestel te wissen.
@@ -32,7 +32,7 @@ Optionele browsertest met Python Playwright, Chromium en de private build. Start
 
 ## Projectindeling
 
-- `apps/web/src/app.js` toont vragen en resultaten. `start.js` verzorgt instappen, `host.js` de bediening, `sync.js` het verbindingsherstel, `board.js` het klassement en `show.js` de videospeler, lokale reserve en het album. De openbare stadionachtergrond in `pitch.css` bevat geen teambeelden.
+- `apps/web/src/app.js` toont vragen en resultaten. `start.js` verzorgt instappen, `host.js` de bediening, `sync.js` het verbindingsherstel, `board.js` het klassement en `show.js` de videospeler, lokale reserve en het album. `light.css` bevat de lichte clubstijl. Persoonlijke foto’s zijn alleen zichtbaar binnen een geldige quizlobby of sessie.
 - `apps/worker/src/` bevat de router, sessies, persistente spelkamers en toegangscontrole voor mediaverzoeken.
 - `packages/game/engine.js` beheert spelregels, fases, stemmen en publieke weergave.
 - `scripts/` bevat de build, mediacontrole en lokale adapter. `tests/` bevat de regressietests.

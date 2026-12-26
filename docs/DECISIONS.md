@@ -9,3 +9,6 @@ De keuze voor uitsluitend lokale video is vervangen door automatisch afspelen va
 Een presentatielaptop krijgt een eigen leesrecht voor één spel. Alleen de quizmaster kan een koppeling maken. Een nieuwe koppeling vervangt de vorige ongebruikte koppeling. De server bewaart alleen de hash en accepteert deze eenmalig. De browser verwijdert het fragment uit de adresbalk en krijgt een afgeschermde cookie. Uitloggen verwijdert de hostcookie in die browser. De gekoppelde tv blijft bruikbaar tot het spel verloopt.
 
 WebSockets blijven de primaire verbinding. Bij uitval haalt de browser ongeveer elke twee seconden de status op en probeert hij de verbinding te herstellen. Lokaal bewaren we alleen de vorige spelcode per rol. Een stem krijgt pas een vinkje na ontvangst door de server. Het klassement en de stemverdeling worden eenmaal per update berekend. De uitslag van een VAR-vraag is pas na de aparte afloopfase vrij te geven.
+
+## Speelbaarheid en vormgeving 0.4.0
+Tekstvragen openen standaard direct bij Start en Volgende. De quizmaster kan dit uitschakelen. Video en VAR blijven handmatig zodat niemand al moet stemmen voordat het fragment gezien is. De server voert de faseovergang atomair uit. De speler ziet of stemmen mogelijk is en of de server de keuze heeft ontvangen. De lichte clubstijl geldt op alle schermen; persoonlijke fotos blijven achter de roomcode.

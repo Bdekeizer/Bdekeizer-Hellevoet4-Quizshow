@@ -77,6 +77,18 @@ export function command(s,c,now){
   // A concurrent vote changes revision, but should not reject a safe host command. Guard using expected phase and question.
   if(c.expectedPhase!==s.phase||c.questionId!==(q(s)?.id??null))fail('STALE_STATE');
   const allowed=(...phases)=>{if(!phases.includes(s.phase))fail('WRONG_PHASE')};
+  function openDeadline(){
+    const seconds=c.seconds;
+    if(seconds!==null&&(!Number.isInteger(seconds)||seconds<5||seconds>180))fail('INVALID_TIMER',400);
+    return seconds===null?null:now+seconds*1000;
+  }
+  // Start text questions immediately when the host opts in. Validate before
+  // changing state so an invalid timer never leaves a half-open question.
+  function advance(index){
+    const immediate=c.autoOpen===true&&!s.bank.questions[index].media?.before;
+    const deadline=immediate?openDeadline():null;
+    s.index=index;s.phase=immediate?'OPEN':'MEDIA';s.deadline=deadline;s.remaining=null;
+  }
   switch(c.type){
     case 'CUE':{
       const actions=s.phase==='LOBBY'?['intro','play','stop','pause']:['play','pause','replay'];
@@ -84,11 +96,9 @@ export function command(s,c,now){
       if(!available||!actions.includes(c.action))fail('INVALID_CUE');
       s.cue={id:key,at:now,phase:s.phase,questionId:c.questionId,action:c.action};break
     }
-    case 'START':allowed('LOBBY');s.index=0;s.phase='MEDIA';break;
+    case 'START':allowed('LOBBY');advance(0);break;
     case 'OPEN':{
-      allowed('MEDIA');const seconds=c.seconds;
-      if(seconds!==null&&(!Number.isInteger(seconds)||seconds<5||seconds>180))fail('INVALID_TIMER',400);
-      s.phase='OPEN';s.deadline=seconds===null?null:now+seconds*1000;break
+      allowed('MEDIA');s.deadline=openDeadline();s.phase='OPEN';break
     }
     case 'PAUSE':allowed('OPEN');s.remaining=s.deadline===null?null:Math.max(0,s.deadline-now);s.deadline=null;s.phase='PAUSED';break;
     case 'RESUME':allowed('PAUSED');s.deadline=s.remaining===null?null:now+s.remaining;s.remaining=null;s.phase='OPEN';break;
@@ -101,7 +111,7 @@ export function command(s,c,now){
     case 'VOID':allowed('REVEALED');if(!s.voided.includes(q(s).id))s.voided.push(q(s).id);break;
     case 'STANDINGS':allowed('REVEALED','BREAK');s.phase='STANDINGS';break;
     case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';break;
-    case 'NEXT':allowed('REVEALED','STANDINGS','BREAK');if(s.index===49){s.phase='FINISHED'}else{s.index++;s.phase='MEDIA'}break;
+    case 'NEXT':allowed('REVEALED','STANDINGS','BREAK');if(s.index===49){s.phase='FINISHED'}else{advance(s.index+1)}break;
     case 'KICK':allowed('LOBBY');s.players=s.players.filter(p=>p.id!==c.playerId);break;
     default:fail('INVALID_COMMAND',400);
   }

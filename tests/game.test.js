@@ -129,3 +129,18 @@ test('correct counts and tied ranks are private until standings, survive reload 
  assert.equal(snapshot(s,'player','a',11).ownRank,undefined);
  assert.equal(snapshot(s,'player','a',11).ownCorrect,undefined);
 });
+
+test('automatic opening starts and advances text questions, while video retains viewing phase',()=>{
+ const s=createRoom('AUTO',structuredClone(bank),'individual',0);
+ s.bank.questions[2].media={before:'video1.mp4'};
+ join(s,'Laptop','p','hash');
+ assert.throws(()=>cmd(s,'START',100,{autoOpen:true,seconds:1}),/INVALID_TIMER/);
+ assert.equal(s.phase,'LOBBY');assert.equal(s.index,-1);
+ cmd(s,'START',100,{autoOpen:true,seconds:30});assert.equal(s.phase,'OPEN');assert.equal(s.deadline,30100);
+ vote(s,'p','B',200);cmd(s,'CLOSE',300);cmd(s,'REVEAL',400);
+ cmd(s,'NEXT',500,{autoOpen:true,seconds:null});assert.equal(s.phase,'OPEN');assert.equal(s.deadline,null);
+ cmd(s,'CLOSE',600);cmd(s,'REVEAL',700);
+ cmd(s,'NEXT',800,{autoOpen:true,seconds:15});assert.equal(s.phase,'MEDIA');assert.equal(s.deadline,null);
+ assert.throws(()=>vote(s,'p','B',900),/WRONG_PHASE/);
+ cmd(s,'OPEN',1000,{seconds:15});assert.equal(s.deadline,16000);
+});

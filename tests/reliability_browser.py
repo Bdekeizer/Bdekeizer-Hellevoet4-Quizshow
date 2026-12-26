@@ -131,6 +131,7 @@ def run():
         for i in range(1, 25):
             request(winner, api + "/join", {"name": f"Team {i:02}"}, anonymous=i > 1)
         assert request(host, api + "/snapshot?role=host")["count"] == 25
+        host.uncheck("#autoOpen")
         host.click("[data-command=START]")
         host.select_option("#duration", "0")
         host.click("[data-command=OPEN]")

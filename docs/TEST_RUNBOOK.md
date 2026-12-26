@@ -37,7 +37,7 @@
 
 ## 4. Quizavond
 opdrachtgever: techniek en hostdashboard; quizmaster 2: vragen en tempo; quizmaster 3: publiek, checks en score-overgang (rolverdeling voorstel).
-Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoon, verwijder testparticipant, laat deelnemers aansluiten, bevestig aantal, lock lobby. Speel intro, start ronde. Per vraag: lees voor, kijk media indien nodig, open antwoordfase, sluit, onthul. Laat host tempo bepalen. Gebruik de goedgekeurde 112 minutenplanning in het Google-document. Exporteer scores na elke ronde. Na finale export (host-only), toon podium en tiebreak indien nodig.
+Open host, maak room, koppel TV in tweede venster, scan QR met eigen testtelefoon, verwijder testparticipant, laat deelnemers aansluiten, bevestig aantal, lock lobby. Speel intro, start ronde. Tekstvragen openen standaard direct; schakel dit desgewenst uit. Bij video’s opent de quizmaster de antwoordfase pas na het bekijken. Sluit en onthul daarna. Laat host tempo bepalen. Gebruik de goedgekeurde 112 minutenplanning in het Google-document. Exporteer scores na elke ronde. Na finale export (host-only), toon podium en tiebreak indien nodig.
 
 ## 5. Noodprocedure
 1. Bij enkele disconnects: laat spelers reconnecten met dezelfde nickname/sessie, geen nieuwe participant. Pauzeer timer.
@@ -55,3 +55,6 @@ Controleer voor de repetitie of de tv de introductie met geluid kan afspelen. Te
 2. Scan als deelnemer. Vergrendel tijdens de quiz kort het scherm en open daarna de quiz opnieuw in dezelfde browser. Controleer naam, keuze en punten. Controleer bij een toestel zonder WebSocket of de melding **Via reserveverbinding** verschijnt en stemmen werkt.
 3. Controleer de uitslag van een juiste, foute en onbeantwoorde vraag. Bekijk de paginawisseling in het klassement, controleer gelijke plaatsen en gebruik de knoppen op de tv.
 4. De lokale test `tests/reliability_browser.py` gebruikt aparte browsercontexten voor de rollen. Test voor de avond daarnaast op fysieke telefoons, op het netwerk ter plaatse en met de echte geluidsinstallatie.
+
+## Repetitie 0.4.0
+Test **Speel mee (test)** op dezelfde laptop als de host. Start de quiz met **Tekstvragen direct openen** aangevinkt, klik een antwoord en controleer de bevestiging. Gebruik Enter op een gefocuste knop bij de volgende vraag. Zet automatisch openen tijdelijk uit en controleer de handmatige fase. Controleer fotoregen en het lichte thema op tv en mobiel.

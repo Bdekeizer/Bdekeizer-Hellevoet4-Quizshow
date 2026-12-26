@@ -1,0 +1,122 @@
+/* Club palette and daylight presentation. Layout rules remain in styles/experience/board. */
+:root{
+  color-scheme:light;--navy:#172448;--panel:#fff;--line:#cbd5e3;
+  --text:#172448;--muted:#536581;--red:#c9223e;--blue:#2459b3;--green:#087550;
+  background:#f4f6fa;color:var(--text);
+}
+body{background:linear-gradient(145deg,#fff 0%,#f2f5fa 64%,#e9edf6 100%)}
+.crest{color:#fff;border-color:#fff;box-shadow:0 2px 6px #17244832}
+.rule{background:linear-gradient(116deg,var(--red) 0 12%,#fff 12% 15%,#2459b3 15% 23%,#d6deea 23%)}
+.eyebrow{color:#b41c39}
+button,select{background:white;border-color:#ccd6e5;color:var(--text)}
+button:hover:enabled{background:#e8effa;border-color:#5d83bd}
+.primary{color:white;background:#d12641;border-color:#d12641;box-shadow:0 3px 0 #9c1730}
+.primary:hover:enabled{background:#ad1b32;border-color:#ad1b32}
+:is(button,a,select,input,summary):focus-visible{outline:3px solid #285db4;outline-offset:3px}
+.form input,.form select,#duration{background:#fff;border-color:#aab8cf;color:var(--text)}
+.form input::placeholder{color:#63728b}
+#toast{background:#172448;color:#fff;border-color:#172448}
+.card{background:#fff;box-shadow:0 5px 18px #1724480a}
+.pill{background:#edf1f8}
+.inline-link{color:#2459b3}
+.cue-controls button,.video-actions button{background:#eef3fa;color:#172448}
+#connection:enabled{color:#976000}
+#connection.status-online{color:#087550}
+.host .tally,.host .tally strong{color:var(--text)}
+.auto-open{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.95rem;font-weight:650}
+.auto-open input{accent-color:var(--red);width:19px;height:19px;flex:none}
+.player-test{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#eef3fa;border:1px solid #b8c8e0;border-radius:10px;font-weight:750;margin:0 8px 8px 0;color:#2459b3}
+#pairDialog{background:white;color:var(--text);border-color:#b9c9e0}
+#pairDialog::backdrop{background:#17244880}
+.photo-lobby .top{background:#fffffff5}
+.photo-lobby .hero,.photo-lobby .invite{background:#fffffff5;border-color:#d1daea;box-shadow:0 12px 40px #17244817}
+.photo-rain img{opacity:.83;box-shadow:0 6px 16px #17244830}
+.lobby-team{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.lobby-team img{height:clamp(90px,19vh,200px);object-fit:cover;object-position:center;border:4px solid white;box-shadow:0 4px 12px #17244818}
+.lobby-team img:last-child{object-fit:contain;background:#f2f5fa}
+.invite h1{font-size:clamp(42px,min(7.5vw,10vh),88px);margin:10px 0 15px}
+.invite .metric{margin:8px 0}
+.invite .game-code{margin:10px 0}
+.qr{border:1px solid #d5deeb;box-shadow:0 10px 32px #17244820}
+.media-tools{background:white;border:1px solid #cbd5e3}
+#introLayer{color:white}
+#introLayer .video-actions{color:#fff}
+.progress{background:#d5deeb}
+.fixture{color:#4d6386}
+.timer.urgent{color:#b51d37}
+.vote-state{font-size:.92rem;font-weight:800;line-height:1.25;color:#536581;margin:7px 0 8px}
+.vote-state.ready{color:#12654b}
+.vote-state.voted{color:#12654b}
+.answer{background:#fff;box-shadow:0 3px 0 #1724480b;color:var(--text)}
+.answer[data-option=A]{--tag:#c9223e;--border:#e29ba8;--tile:#fff2f4}
+.answer[data-option=B]{--tag:#2459b3;--border:#98b3df;--tile:#eff5ff}
+.answer[data-option=C]{--tag:#995b09;--border:#e3c18d;--tile:#fff7e9}
+.answer[data-option=D]{--tag:#0c7758;--border:#9bcbbd;--tile:#edf9f3}
+.answer:enabled{background:var(--tile);border-width:2px;box-shadow:0 3px 0 color-mix(in srgb,var(--tag) 20%,transparent)}
+.answer:enabled:hover{background:color-mix(in srgb,var(--tile),var(--tag) 12%);border-color:var(--tag)}
+.answer:enabled:active{transform:translateY(2px);box-shadow:none}
+.answer.selected{outline-color:var(--tag);background:var(--tile);border-color:var(--tag)}
+.selected:not(.correct) .letter{box-shadow:0 0 0 2px #fff}
+.answer.correct{background:#d9f3e7;border-color:#16875f}
+.answer-info{background:#dcf4e8;color:#175d47;border-color:#178259}
+.answer-info b{color:#126349}
+.answer-info.miss{background:#fce6e9;color:#762337;border-color:#c92e49}
+.answer-info.miss b{color:#a6253e}
+.answer-info.neutral,.answer-info.private{background:#e7eefb;color:#254c8a;border-color:#527abd}
+.answer-info.neutral b,.answer-info.private b{color:#254c8a}
+.question-foot b{color:var(--text)}
+.poll{color:#536581}
+.poll progress{background:#d4deed}
+.poll progress::-webkit-progress-value{background:#7897ca}
+.poll progress::-moz-progress-bar{background:#7897ca}
+.correct .poll progress::-webkit-progress-value{background:#15845e}
+.display #picture .team-photo,.board-feature .score-image{background:#fff;border-color:white;box-shadow:0 9px 26px #17244819}
+.board-rows .rank{background:#fff;color:var(--text);border-color:#d0daea}
+.board-rows .rank.leader{color:#80520a;background:#fff2cb;border-color:#e4c06b}
+.board-rows .rank.own{border-color:#087550;box-shadow:inset 4px 0 #087550}
+.rank-tag{background:#087550;color:#fff}
+.display .board h1{color:#a3680d}
+/* Bright public entry, built from club colours. Personal pictures are served only within a room. */
+.matchnight{max-width:1440px;background:none;padding-inline:clamp(16px,5vw,72px);display:flex}
+.matchnight .top .badge{background:#fff;color:#2459b3;border-color:#d3ddeb}
+.entry-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(24px,6vw,90px);align-items:center;flex:1;padding:25px 0 48px}
+.matchnight .entry,.matchnight .entry:has(#loginForm){margin:0;padding:0;width:100%;max-width:100%;text-shadow:none}
+.matchnight .entry h1{font-size:clamp(42px,8.2vw,108px);letter-spacing:-.075em;margin:.14em 0;white-space:nowrap}
+.matchnight .eyebrow{color:#536581}
+.matchnight .subtext,.matchnight .entry .small{color:#536581}
+.matchnight .form input{background:#fff;color:var(--text);border-color:#b8c6da}
+.matchnight .form{margin:26px 0 12px}
+#previous a{color:#087550}
+.club-poster{position:relative;overflow:hidden;min-height:clamp(300px,48vw,560px);border:1px solid #d6deeb;border-radius:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;background:linear-gradient(146deg,#fff 0 48%,#eaf0fb 48% 70%,#dce7f8 70%);box-shadow:0 14px 40px #17244812;text-align:center;padding:24px}
+.club-poster:before,.club-poster:after{content:'';position:absolute;transform:rotate(-30deg);width:150%;height:34px;background:#d12641;left:-88%;top:24px}
+.club-poster:after{background:#2459b3;left:48%;top:auto;bottom:40px}
+.poster-mark{font-size:clamp(90px,16vw,218px);line-height:.95;font-weight:1000;font-style:italic;letter-spacing:-.17em;transform:translateX(-.07em);color:#c9223e}
+.poster-mark span{color:#2459b3}
+.poster-label{font-size:clamp(26px,4vw,48px);font-weight:950;line-height:1;letter-spacing:-.04em}
+.poster-date{font-size:.79rem;letter-spacing:.13em;color:#536581;font-weight:800}
+@media(min-width:1000px) and (min-height:550px){
+  .play.in-game{max-width:1160px}
+  .play .with-photo.phase-OPEN .field,.play .with-photo.phase-MEDIA .field,.play .with-photo.phase-REVEALED .field{display:grid;grid-template-columns:minmax(0,32fr) minmax(0,68fr);gap:28px;align-items:center}
+  .play .with-photo.phase-OPEN #visual,.play .with-photo.phase-MEDIA #visual{display:block}
+  .play .with-photo #picture img{width:100%;max-height:42svh;object-fit:contain;border:5px solid white;box-shadow:0 6px 24px #1724481c}
+}
+@media(max-width:700px){
+  .entry-layout{display:flex;flex-direction:column;justify-content:center;gap:20px;padding:15px 0 30px}
+  .matchnight .entry h1{font-size:clamp(43px,15vw,80px)}
+  .matchnight .entry:before{display:none}
+  .club-poster{width:100%;min-height:140px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:12px;text-align:left;order:-1}
+  .poster-mark{font-size:96px;grid-row:1/3}
+  .poster-label{font-size:clamp(21px,5vw,35px);align-self:end}
+  .poster-date{font-size:.64rem;align-self:start}
+  .club-poster:before,.club-poster:after{height:11px}
+  .lobby-team{gap:6px;margin-top:8px}
+  .lobby-team img{height:85px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .entry-layout{display:grid;grid-template-columns:1fr .65fr;padding:6px 0;gap:20px}
+  .matchnight .entry h1{font-size:clamp(35px,8vw,68px)}
+  .club-poster{min-height:190px;height:90%}
+  .poster-mark{font-size:100px}
+  .poster-label{font-size:24px}
+  .vote-state{font-size:.8rem;margin:3px 0 4px}
+}

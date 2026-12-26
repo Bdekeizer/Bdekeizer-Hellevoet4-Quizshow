@@ -3,7 +3,7 @@ const app=document.querySelector('#app'), toast=document.querySelector('#toast')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=['Foute humor','Hellevoet 4','Voetbalkennis','VAR-room'];
 const phases={LOBBY:'Lobby',MEDIA:'Vraag bekijken',OPEN:'Antwoorden open',PAUSED:'Gepauzeerd',CLOSED:'Antwoorden gesloten',OUTCOME:'VAR-afloop',REVEALED:'Antwoord',STANDINGS:'Tussenstand',BREAK:'Pauze',FINISHED:'Eindstand'};
-let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=30,room='',role='',bc=null,toastTimer;
+let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=30,autoOpen=true,room='',role='',bc=null,toastTimer;
 const route=location.pathname.split('/').filter(Boolean);
 const showToast=(s)=>{toast.textContent=s;toast.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('active'),4200)};
 const errorText={ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',ALREADY_VOTED:'Je antwoord is al geregistreerd.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
@@ -61,7 +61,8 @@ const fullScreen=()=>'<button class="mini" id="full">Volledig scherm</button>';
 function lobby(){
   return '<section class="lobby-display"><div class="invite"><p class="eyebrow">Scan & speel mee</p>'+
     '<h1>Hellevoet 4<br><em>Quizshow</em></h1><p class="metric" id="count"></p>'+
-    '<p class="game-code">Spelcode <strong>'+room+'</strong></p><div class="small muted">'+esc(location.host)+'</div></div>'+
+    '<p class="game-code">Spelcode <strong>'+room+'</strong></p><div class="small muted">'+esc(location.host)+'</div>'+
+    '<div class="lobby-team">'+show.photo(0)+show.photo(1)+'</div></div>'+
     '<div class="qr"><img alt="Scan de QR-code om mee te doen" src="/api/room/'+room+'/qr"></div></section>'+
     '<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar QR</button></div>'+show.tools();
 }
@@ -91,9 +92,16 @@ function castButtons(){
 function questionFoot(tv){
   const phase=state.phase;
   const message=state.ownVote?'✓ Antwoord '+state.ownVote+' ontvangen.':
-    phase==='OPEN'?'Kies één antwoord.':phase==='MEDIA'?'Wacht op de quizmaster.':phases[phase];
+    phase==='OPEN'?'Kies één antwoord.':phase==='MEDIA'?'De quizmaster opent zo de antwoorden.':phases[phase];
   return '<footer class="question-foot"><span '+(tv?'id="votes"':'role="status"')+'>'+(tv?'':esc(message))+'</span><b>'+
     (tv?esc(phases[phase]):state.ownScore+' pt')+'</b></footer>';
+}
+function voteStatus(){
+  const phase=state.phase;
+  const message=state.ownVote?'✓ Antwoord '+state.ownVote+' ontvangen':
+    phase==='OPEN'?'Kies je antwoord':phase==='MEDIA'?'Wacht op de quizmaster':
+    phase==='PAUSED'?'De timer is gepauzeerd':phase==='OUTCOME'?'Bekijk de afloop':'Antwoordtijd voorbij';
+  return state.result?'':'<div id="voteState" class="vote-state '+(phase==='OPEN'&&!state.ownVote?'ready':state.ownVote?'voted':'waiting-state')+'" role="status">'+esc(message)+'</div>';
 }
 function questionView(tv){
   const q=state.question,phase=state.phase,m=q.media;
@@ -115,8 +123,8 @@ function questionView(tv){
     window.scrollTo(0,0);
   }
   view.className='question-view phase-'+phase+(file?' with-clip':' with-photo')+(file&&watching?' watching':'');
-  document.querySelector('#matchHead').innerHTML=questionHeader()+fixture()+(tv?'':answerInfo());
-  if(!tv&&(phase==='REVEALED'||phase==='OPEN'))window.scrollTo(0,0);
+  document.querySelector('#matchHead').innerHTML=questionHeader()+fixture()+(tv?'':answerInfo()+voteStatus());
+  if(!tv&&(phase==='REVEALED'||phase==='OPEN')&&!state.ownVote)window.scrollTo(0,0);
   const picture=document.querySelector('#picture');
   if(!file){
     const index=show.still(q.ordinal,!!state.result);
@@ -148,7 +156,7 @@ function renderAudience(tv){
   show.release();
   let html;
   if(phase==='LOBBY'){
-    html=tv?lobby():'<section class="hero waiting">'+show.photo(1)+
+    html=tv?lobby():'<section class="hero waiting">'+show.photo(0)+
       '<p class="eyebrow">Je bent binnen</p><h1>'+esc(state.ownName)+'</h1><p>Wacht tot de quizmaster begint.</p></section>';
   }else if(phase==='BREAK')html=intermission();
   else html=scoreView(tv);
@@ -184,6 +192,8 @@ function updateTimer(){
     document.querySelectorAll('[data-option]').forEach(b=>b.disabled=true);
     const msg=document.querySelector('.question-foot span');
     if(msg&&msg.textContent!=='Tijd voorbij')msg.textContent='Tijd voorbij';
+    const banner=document.querySelector('#voteState');
+    if(banner){banner.textContent='Tijd voorbij';banner.className='vote-state waiting-state'}
   }
 }
 setInterval(updateTimer,200);
