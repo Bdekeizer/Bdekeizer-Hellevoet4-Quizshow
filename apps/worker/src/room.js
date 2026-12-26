@@ -1,8 +1,18 @@
 import {mayRead} from './media.js';
-import {createRoom,join,castVote,command,tick,snapshot,scores,GameError} from '../../../packages/game/engine.js';
-import {randomHex,hash,jsonBody} from './security.js';
+import {createRoom,join,castVote,command,tick,snapshot,createProjector,scores,GameError} from '../../../packages/game/engine.js';
+import {randomHex,hash,equal,jsonBody} from './security.js';
 import {BANK} from './private-bank.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
+const ROOM_MS=24*60*60*1000;
+const PAIR_MS=5*60*1000;
+const forbidden=()=>json({error:'NOT_AUTHORIZED'},403);
+const invalidPair=()=>json({error:'INVALID_PAIR'},403);
+function closeExpired(ws,now) {
+  const attachment=ws.deserializeAttachment();
+  if(attachment?.expiresAt>now)return attachment;
+  try{ws.close(1008,'Session expired')}catch{}
+  return null;
+}
 export class QuizRoom {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;this.sql.exec('CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');this.sql.exec('CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, n INTEGER NOT NULL, minute INTEGER NOT NULL)')}
   read(){const row=[...this.sql.exec('SELECT payload FROM state WHERE id=1')][0];return row?JSON.parse(row.payload):null}
@@ -15,18 +25,42 @@ export class QuizRoom {
     this.sql.exec('INSERT INTO limits(id,n,minute) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET n=excluded.n,minute=excluded.minute',id,n,minute);
     return n<=max
   }
-  async syncAlarm(s){if(s.phase==='OPEN'&&s.deadline!==null)await this.ctx.storage.setAlarm(s.deadline)}
+  // The DO has a single alarm. Wake for whichever comes first: a voting
+  // deadline, the end of a socket's session or the end of the room.
+  async syncAlarm(s){
+    const now=Date.now();
+    const roomEnd=s.createdAt+ROOM_MS;
+    let next=s.phase==='OPEN'&&s.deadline!==null?s.deadline:Infinity;
+    for(const ws of this.ctx.getWebSockets()){
+      const a=closeExpired(ws,now);
+      if(a)next=Math.min(next,a.expiresAt);
+    }
+    if(Number.isFinite(next)&&roomEnd>now)await this.ctx.storage.setAlarm(Math.min(next,roomEnd))
+  }
   broadcast(s){
+    const now=Date.now();
+    const project=createProjector(s,now);
     for(const ws of this.ctx.getWebSockets()){
       try{
-        const a=ws.deserializeAttachment();
+        const a=closeExpired(ws,now);
+        if(!a)continue;
+        if(now>=s.createdAt+ROOM_MS){ws.close(1008,'Room expired');continue}
         if(a.role==='player'&&!s.players.some(p=>p.id===a.id)){ws.close(1008,'Removed');continue}
-        ws.send(JSON.stringify(snapshot(s,a.role,a.id,Date.now())))
+        ws.send(JSON.stringify(project(a.role,a.id)))
       }catch{try{ws.close(1011,'Reconnect')}catch{}}
     }
   }
-  async alarm(){const s=this.read();if(!s)return;const changed=tick(s,Date.now());if(changed){this.write(s);this.broadcast(s)}else await this.syncAlarm(s)}
-  webSocketMessage(ws,message){if(message==='ping')ws.send('pong')}
+  async alarm(){
+    const s=this.read();if(!s)return;
+    const now=Date.now();
+    if(now>=s.createdAt+ROOM_MS){
+      for(const ws of this.ctx.getWebSockets())try{ws.close(1008,'Room expired')}catch{}
+      return;
+    }
+    if(tick(s,now)){this.write(s);this.broadcast(s)}
+    await this.syncAlarm(s)
+  }
+  webSocketMessage(ws,message){if(closeExpired(ws,Date.now())&&message==='ping')ws.send('pong')}
   webSocketClose(ws){try{ws.close()}catch{}}
   webSocketError(ws){try{ws.close()}catch{}}
   async fetch(req){
@@ -40,11 +74,32 @@ export class QuizRoom {
         this.write(s);return json({code:s.code})
       }
       const input=req.method==='POST'?await jsonBody(req):null;
+      // Finish all asynchronous work before reading the room so a racing
+      // second claim cannot use the same pairing token or overwrite a vote.
       const token=req.headers.get('x-player-token')||'';
       const tokenHash=token?await hash(token):'';
+      const pairing=path==='/pair'?randomHex(32):path==='/claim'?input?.token:null;
+      const pairHash=typeof pairing==='string'&&/^[a-f0-9]{64}$/.test(pairing)?await hash(pairing):null;
       let s=this.read();if(!s)return json({error:'ROOM_NOT_FOUND'},404);
-      if(now-s.createdAt>86400000)return json({error:'ROOM_EXPIRED'},410);
-      if(tick(s,Date.now())){this.write(s);this.broadcast(s)}
+      const at=Date.now(),roomEnd=s.createdAt+ROOM_MS;
+      if(at>=roomEnd)return json({error:'ROOM_EXPIRED'},410);
+      const expiresAt=role==='player'?roomEnd:Math.min(roomEnd,Number(req.headers.get('x-expires-at')));
+      if((role==='host'||role==='display')&&!(expiresAt>at))return forbidden();
+      if(tick(s,at)){this.write(s);this.broadcast(s)}
+      if(path==='/pair'){
+        if(role!=='host')return forbidden();
+        if(!this.limit('pair',12,at))return json({error:'RATE_LIMIT'},429);
+        s.screenPair={hash:pairHash,expiresAt:Math.min(roomEnd,at+PAIR_MS)};
+        this.write(s);
+        return json({token:pairing,expiresAt:s.screenPair.expiresAt})
+      }
+      if(path==='/claim'){
+        if(!this.limit('claim:'+req.headers.get('x-client'),15,at))return json({error:'RATE_LIMIT'},429);
+        if(!pairHash||!s.screenPair||s.screenPair.expiresAt<=at||!equal(pairHash,s.screenPair.hash))return invalidPair();
+        delete s.screenPair;
+        this.write(s);return json({expiresAt:roomEnd})
+      }
+      if(path==='/screen-access')return role==='display'?json({ok:true}):forbidden();
       if(path==='/intro-access')return s.phase==='LOBBY'?json({ok:true}):json({error:'ROOM_LOCKED'},403);
       if(path==='/join'){
         if(!this.limit('join:'+req.headers.get('x-client'),60,now))return json({error:'RATE_LIMIT'},429);
@@ -52,7 +107,8 @@ export class QuizRoom {
         if(existing)return json({id:existing.id,token});
         const newToken=randomHex(32), newHash=await hash(newToken);
         // Reread after hashing: no stale-state write across an await.
-        s=this.read();const id=join(s,input.name,randomHex(12),newHash);this.write(s);this.broadcast(s);return json({id,token:newToken})
+        s=this.read();if(Date.now()>=roomEnd)return json({error:'ROOM_EXPIRED'},410);
+        const id=join(s,input.name,randomHex(12),newHash);this.write(s);this.broadcast(s);return json({id,token:newToken})
       }
       const id=role==='player'?s.players.find(p=>p.tokenHash===tokenHash)?.id:null;
       if(role==='player'&&!id)return json({error:'NOT_AUTHORIZED'},403);
@@ -62,7 +118,10 @@ export class QuizRoom {
       if(path==='/ws'){
         if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'UPGRADE_REQUIRED'},426);
         const pair=new WebSocketPair();
-        this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment({role,id});pair[1].send(JSON.stringify(snapshot(s,role,id,Date.now())));
+        this.ctx.acceptWebSocket(pair[1]);
+        pair[1].serializeAttachment({role,id,expiresAt});
+        pair[1].send(JSON.stringify(snapshot(s,role,id,Date.now())));
+        await this.syncAlarm(s);
         return new Response(null,{status:101,webSocket:pair[0]})
       }
       if(path==='/vote'){

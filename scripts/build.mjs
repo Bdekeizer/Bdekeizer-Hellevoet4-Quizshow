@@ -2,7 +2,12 @@ import fs from 'node:fs/promises';
 import {demoBank} from './demo-bank.mjs';
 const root=new URL('../',import.meta.url);
 const assets={};
-for(const [file,type] of [['index.html','text/html; charset=utf-8'],['app.js','text/javascript; charset=utf-8'],['show.js','text/javascript; charset=utf-8'],['styles.css','text/css; charset=utf-8']]){
+const scripts=['show','sync','start','host','board','app'];
+const styles=['styles','experience','board','pitch'];
+const assetsList=[['index.html','text/html; charset=utf-8'],
+  ...scripts.map(f=>[f+'.js','text/javascript; charset=utf-8']),
+  ...styles.map(f=>[f+'.css','text/css; charset=utf-8'])];
+for(const [file,type] of assetsList){
  assets['/'+file]={type,body:await fs.readFile(new URL('apps/web/src/'+file,root),'utf8')};
 }
 await fs.writeFile(new URL('apps/worker/src/ui-assets.js',root),'export const ASSETS='+JSON.stringify(assets)+';\n');

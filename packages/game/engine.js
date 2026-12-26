@@ -47,16 +47,25 @@ export function castVote(s,id,{questionId,optionId,commandId},now){
   if(typeof commandId!=='string'||commandId.length>80||!commandId)fail('INVALID_COMMAND',400);
   const vote={optionId,commandId,receivedAt:now};s.votes[key]=vote;s.revision++;return vote
 }
+const POINTS_PER_CORRECT=100;
+
 export function scores(s){
-  const res=s.players.map(p=>{
-    const total=s.revealed.reduce((sum,id)=>{
-      if(s.voided.includes(id))return sum;
-      const question=s.bank.questions.find(x=>x.id===id);
-      return sum+(s.votes[id+':'+p.id]?.optionId===question.correct?100:0)
-    },0);
-    return {id:p.id,name:p.name,score:total}
+  const scoringIds=new Set(s.revealed);
+  for(const id of s.voided)scoringIds.delete(id);
+  const questions=s.bank.questions.filter(question=>scoringIds.has(question.id));
+  const rows=s.players.map(({id,name})=>{
+    let score=0;
+    for(const question of questions){
+      if(s.votes[question.id+':'+id]?.optionId===question.correct)score+=POINTS_PER_CORRECT;
+    }
+    return {id,name,score};
   }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
-  return res.map((p,i)=>({...p,rank:i&&res[i-1].score===p.score?res.findIndex(x=>x.score===p.score)+1:i+1}))
+  let rank=0;
+  for(let i=0;i<rows.length;i++){
+    if(i===0||rows[i-1].score!==rows[i].score)rank=i+1;
+    rows[i].rank=rank;
+  }
+  return rows;
 }
 export function command(s,c,now){
   if(typeof c.commandId!=='string'||!c.commandId||c.commandId.length>80)fail('INVALID_COMMAND',400);
@@ -85,7 +94,10 @@ export function command(s,c,now){
     case 'RESUME':allowed('PAUSED');s.deadline=s.remaining===null?null:now+s.remaining;s.remaining=null;s.phase='OPEN';break;
     case 'CLOSE':allowed('OPEN','PAUSED');s.deadline=null;s.remaining=null;s.phase='CLOSED';break;
     case 'OUTCOME':allowed('CLOSED');if(!q(s).media?.after)fail('NO_OUTCOME');s.phase='OUTCOME';break;
-    case 'REVEAL':allowed('CLOSED','OUTCOME');s.revealed.push(q(s).id);s.phase='REVEALED';break;
+    case 'REVEAL':
+      allowed('CLOSED','OUTCOME');
+      if(s.phase==='CLOSED'&&q(s).media?.after)fail('OUTCOME_REQUIRED');
+      s.revealed.push(q(s).id);s.phase='REVEALED';break;
     case 'VOID':allowed('REVEALED');if(!s.voided.includes(q(s).id))s.voided.push(q(s).id);break;
     case 'STANDINGS':allowed('REVEALED','BREAK');s.phase='STANDINGS';break;
     case 'BREAK':allowed('REVEALED','STANDINGS');s.phase='BREAK';break;
@@ -98,22 +110,84 @@ export function command(s,c,now){
   s.audit.push({type:c.type,index:s.index,at:now,revision:s.revision});
   return s.revision
 }
-/** Explicit role projection: never use spread on private question or player data. */
-export function snapshot(s,role,id,now){
-  const question=q(s), revealed=question&&s.revealed.includes(question.id), host=role==='host';
-  const observing=!host && s.phase==='MEDIA' && question?.media?.before && !question.media.after;
-  const publicQuestion=question?{id:question.id,ordinal:question.ordinal,round:question.round,prompt:observing?'Let goed op de details.':question.prompt,fixture:question.fixture,
-    options:observing?[]:question.options.map(o=>({id:o.id,label:o.label})),media:question.media?{before:question.media.before,...(revealed||s.phase==='OUTCOME'||host?{after:question.media.after}:{})}:null}:null;
-  const votes=question?s.players.filter(p=>s.votes[question.id+':'+p.id]).length:0;
+/** Build an allowlisted question for this phase, excluding private answer data. */
+function projectQuestion(question,phase,revealed,host){
+  if(!question)return null;
+  const observing=!host&&phase==='MEDIA'&&question.media?.before&&!question.media.after;
+  const media=question.media?{before:question.media.before}:null;
+  if(media&&(host||phase==='OUTCOME'||revealed))media.after=question.media.after;
+  return {
+    id:question.id,ordinal:question.ordinal,round:question.round,fixture:question.fixture,
+    prompt:observing?'Let goed op de details.':question.prompt,
+    options:observing?[]:question.options.map(({id,label})=>({id,label})),
+    media
+  };
+}
+
+/**
+ * Capture one revision for synchronous broadcast. Calculate ranking, vote totals
+ * and option counts once, then add only the recipient's personal fields.
+ * Never persist this projector or use it for the next revision.
+ */
+export function createProjector(s,now){
+  const {code,mode,phase,revision,deadline,remaining,players,cue}=s;
+  const question=q(s);
+  const revealed=!!question&&s.revealed.includes(question.id);
+  const standings=phase==='STANDINGS'||phase==='FINISHED';
   const ranking=scores(s);
-  const ret={code:s.code,mode:s.mode,phase:s.phase,revision:s.revision,serverNow:now,deadline:s.deadline,remaining:s.remaining,total:50,
-    count:s.players.length,voteCount:votes,question:publicQuestion,
-    ownVote:id&&question?s.votes[question.id+':'+id]?.optionId??null:null,
-    ownScore:id?ranking.find(p=>p.id===id)?.score??0:null};
-  if(role==='display'&&s.cue)ret.cue=s.cue;
-  if(host){ret.players=s.players.map(p=>({id:p.id,name:p.name}));ret.hostAnswer=question?{id:question.correct,explanation:question.explanation}:null}
-  if(revealed||host&&question){ret.result=revealed?{correct:question.correct,explanation:question.explanation,void:s.voided.includes(question.id),
-    distribution:question.options.map(o=>({id:o.id,count:s.players.filter(p=>s.votes[question.id+':'+p.id]?.optionId===o.id).length}))}:null}
-  if(host||['STANDINGS','FINISHED'].includes(s.phase))ret.ranking=ranking;
-  return ret
+  const publicRanking=standings?ranking.map(({name,score,rank})=>({name,score,rank})):null;
+  const profiles=new Map();
+  const counts=new Map();
+  let voteCount=0;
+  for(const row of ranking){
+    const vote=question?s.votes[question.id+':'+row.id]?.optionId??null:null;
+    profiles.set(row.id,{row,vote});
+    if(vote!==null){
+      voteCount++;
+      counts.set(vote,(counts.get(vote)??0)+1);
+    }
+  }
+  const base={
+    code,mode,phase,revision,serverNow:now,deadline,remaining,total:50,
+    count:players.length,voteCount,question:projectQuestion(question,phase,revealed,false),
+    ownVote:null,ownScore:null
+  };
+  if(revealed){
+    base.result={
+      correct:question.correct,explanation:question.explanation,void:s.voided.includes(question.id),
+      distribution:question.options.map(({id})=>({id,count:counts.get(id)??0}))
+    };
+  }
+  const hostFields={
+    players:players.map(({id,name})=>({id,name})),
+    hostAnswer:question?{id:question.correct,explanation:question.explanation}:null,
+    question:projectQuestion(question,phase,revealed,true),
+    ranking
+  };
+  if(question&&!revealed)hostFields.result=null;
+  return (role,id)=>{
+    if(role==='host')return {...base,...hostFields};
+    const view={...base};
+    if(standings)view.ranking=publicRanking;
+    if(role==='display'&&cue)view.cue=cue;
+    const profile=role==='player'?profiles.get(id):undefined;
+    if(profile){
+      const {row,vote}=profile;
+      view.ownName=row.name;
+      view.ownVote=vote;
+      view.ownScore=row.score;
+      if(phase==='REVEALED'&&revealed){
+        view.ownDelta=!base.result.void&&vote===base.result.correct?POINTS_PER_CORRECT:0;
+      }
+      if(standings){
+        view.ownRank=row.rank;
+        view.ownCorrect=row.score/POINTS_PER_CORRECT;
+      }
+    }
+    return view;
+  };
+}
+
+export function snapshot(s,role,id,now){
+  return createProjector(s,now)(role,id);
 }

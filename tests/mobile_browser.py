@@ -77,7 +77,19 @@ def run():
     link=host.locator('a[href^="/display/"]').get_attribute('href')
     code=link.split('/')[-1];api=base+'/api/room/'+code
     tv.goto(base+link);tv.wait_for_selector('.qr img')
-    host.click('#playIntro');tv.wait_for_selector('#introLayer video');tv.wait_for_timeout(800);host.click('[data-cue="stop"]');tv.wait_for_selector('#introLayer',state='hidden')
+    # Simulate browsers requiring a gesture for the first unmuted play.
+    tv.evaluate('''() => {
+      const original=HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play=function(){
+        HTMLMediaElement.prototype.play=original;
+        return Promise.reject(new DOMException('Gesture required','NotAllowedError'));
+      };
+    }''')
+    host.click('#playIntro');tv.wait_for_selector('#startSound');tv.click('#startSound')
+    tv.wait_for_function('''()=>{const v=document.querySelector('#introLayer video');
+      return v && !v.muted && v.currentTime>0 && v.clientWidth>innerWidth*.7}''')
+    tv.wait_for_selector('#startSound',state='hidden')
+    host.click('[data-cue="stop"]');tv.wait_for_selector('#introLayer',state='hidden')
     if directory.is_dir():
         tv.set_input_files('#mediaFolder',str(directory));print('TV media picker loaded',flush=True)
     else:raise RuntimeError('Provide private-content/release and build with the event bank')
