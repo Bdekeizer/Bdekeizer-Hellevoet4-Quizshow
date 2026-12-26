@@ -110,3 +110,12 @@ Schattingen in netto ontwikkeluren, niet kalenderbelofte. Organisatorische goedk
 
 ## 7. Releasebesluiten
 opdrachtgever moet alleen nog beslissen over repo, standaard individueel/team, tiebreakvraag, eventuele afwijking van 30 seconden, mediaversie/rechten en productie-go. De engine kan voor de meeste hiervan alvast generiek worden gebouwd. Niet live gezet vanuit dit implementatiepakket.
+
+## 8. Videostudio en kijkvragen 0.7.0
+
+1. Meet de actieve breedte per scène in de online en lokale bestanden. Leg de grenzen vast in één speler voor de quiz en de zelfstandige presentatie.
+2. Plaats afspelen, herhalen en vergroten buiten het beeld. Behoud de volledige breedte waar twee beeldhelften actief zijn en open de antwoorden pas na het fragment.
+3. Voeg een lokale editor en een FFmpeg-export toe met dezelfde instellingen. Bewaar het origineel en houd publicatie gescheiden van montage.
+4. Controleer de beeldranden, schaal, geluid, afspeelvolgorde en afzonderlijke testavond. Test daarna op de afgeschermde Cloudflare-omgeving en controleer de bestaande uitnodiging na publicatie.
+
+Het testbewijs en de resterende controles op locatie staan in [de implementatiestatus](docs/IMPLEMENTATION_STATUS.md).

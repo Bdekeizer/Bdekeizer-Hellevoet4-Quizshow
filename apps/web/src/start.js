@@ -30,11 +30,14 @@ function login(){
     '<input id="pw" type="password" autocomplete="current-password" required>'+
     '<button class="primary">Inloggen</button></form><a class="small" href="/">Terug naar start</a>');
   document.querySelector('#loginForm').onsubmit=busy(async()=>{
-    await api('/api/login',{password:document.querySelector('#pw').value});await hostHome();
+    await api('/api/login',{password:document.querySelector('#pw').value});
+    if(route[0]==='video')return videoEditor();
+    await hostHome();
   });
 }
 async function launch(){
   const [page,code]=route;
+  if(page==='video')return (await api('/api/host/session')).authenticated ? videoEditor() : login();
   if(page==='test')return trial.launch(code);
   if(page==='host')return hostHome();
   if(page==='join'){

@@ -134,3 +134,7 @@ Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de displa
 ## 0.6.0 Testavond zonder wachtwoord
 
 Een privékoppeling opent /test zonder quizmasterlogin. De uitnodiging geeft alleen toegang tot het maken van een nieuwe testavond, met eigen presentatierechten per kamer. De echte Studio, de vijftig vragen buiten het testprogramma en de bestaande sessies blijven afgeschermd. Een test heeft een eigen QR-code, fictieve deelnemers, echte mobiele stemmen, intro, vraag 1, 6, 30, tussenstand, pauze, VAR 41 en 50 en eindstand. De presentator kan naar elk van de vijf vragen springen en testpunten worden bij teruggaan vanaf die vraag opnieuw opgebouwd. Apparaatopslag voor de test blijft apart van echte spelcodes. Het einde mag nooit naar een inlogformulier leiden.
+
+## 0.7.0 Videostudio
+
+Maak een herbruikbare, lokale videobewerker in de repo met een visuele editor voor quizmasters en een FFmpeg-export voor eigen bestanden. Laat het bronmateriaal intact. De belangrijkste reparatie geldt de weergave van de drie kijkvragen. Meet per opname welke delen van het videokader ongebruikt zijn, sla de veilige uitsnede los op en pas die zonder vervorming toe in de bestaande speler. Volledig actieve beelden krijgen hun oorspronkelijke verhouding. Houd de juiste vraag verborgen tot het einde en behoud de koppeling met de echte eindgebeurtenis van de video. Controleer mobiel, laptop en tv, herhalen, offline en VAR. Geen publicatie van privébeelden in Git.

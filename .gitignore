@@ -18,3 +18,12 @@ apps/worker/src/private-photos.js
 apps/worker/src/private-manifest.js
 
 __pycache__/
+
+# Local video inputs and render jobs
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.m4v
+*.avi
+.h4-video-*/

@@ -141,7 +141,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.6.0'});
+    if(path==='/api/health')return json({ok:true,version:'0.7.0'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){
@@ -175,7 +175,7 @@ export default {async fetch(req,env){
     if(match)return await roomRequest(req,env,u,match,host?Number(token.split('.')[0]):0);
     if(path.startsWith('/api/'))return json({error:'NOT_FOUND'},404);
     if(req.method!=='GET'&&req.method!=='HEAD')return wrongMethod();
-    const asset=ASSETS[path]||((path==='/'||path==='/host'||path==='/test'||/^\/test\/[A-F0-9]{10}$/.test(path)||/^\/(join|play|display)\/[A-F0-9]{10}$/.test(path))?ASSETS['/index.html']:null);
+    const asset=ASSETS[path]||((path==='/'||path==='/host'||path==='/video'||path==='/test'||/^\/test\/[A-F0-9]{10}$/.test(path)||/^\/(join|play|display)\/[A-F0-9]{10}$/.test(path))?ASSETS['/index.html']:null);
     if(!asset)return new Response('Not found',{status:404,headers:security});
     return new Response(asset.body,{headers:{...security,'Content-Type':asset.type,'Cache-Control':'no-store'}})
   }catch(e){return json({error:e.status?e.message:'INTERNAL_ERROR'},e.status||500)}

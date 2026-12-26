@@ -83,6 +83,10 @@ const studioHome = (() => {
             <p id="soundReport" role="status">Speel een korte testtoon af en controleer het volume.</p>
             <button id="soundCheck">Test geluid</button>
           </div>
+          <div><h3>Videostudio</h3>
+            <p>Knip een fragment, verwijder zwarte randen of pas kleur en snelheid aan op je eigen laptop.</p>
+            <a class="inline-link" href="/video">Open Videostudio →</a>
+          </div>
         </div>
         <div class="home-side">
           <h3>Presenteren met één laptop</h3>
