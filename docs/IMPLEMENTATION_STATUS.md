@@ -1,5 +1,10 @@
 # Implementatiestatus • 27 december 2026
 
+## Release 0.9.1
+
+- De presentatielink opent een echte quizavond met één laptop en individuele telefoons. De knop om te starten is bereikbaar zonder het beheerderswachtwoord. Hervatten en de score-export blijven beschikbaar voor de browser die het spel heeft aangemaakt.
+- Alle 44 unittests en 12 integratietests slaagden, op de demo en met de echte vragenbank voor de integratietests. Eén test doorloopt alle 50 vragen als uitgenodigde presentator met een deelnemer. De Chromium-proef met twee telefoonprofielen controleert pauzeren, hervatten en behoud van stemmen. De aparte testavond en de bestaande presentatie met twee telefoons slaagden ook.
+
 ## Release 0.9.0
 
 - De presentatie en nieuw gemaakte offlinepakketten delen dezelfde videobediening. De browser start zonder tijd of knoppen. De vraag en antwoordopties blijven ook bij de tien VAR-aanlopen achter op de server tot het stemmen opent. De bestaande regie behoudt de oplossingen. De originele filmpjes, antwoorden en foto’s zijn ongewijzigd.

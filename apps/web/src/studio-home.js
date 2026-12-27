@@ -61,6 +61,9 @@ const studioHome = (() => {
           <div class="home-examples"><button data-jump="6">Kijkvraag 6</button><button data-jump="41">VAR 41</button></div>
           <button id="resumePractice" class="home-link" hidden>Hervat oefensessie</button>
           <div class="home-trial">
+            <button type="button" class="home-link" id="copyNight">Kopieer presentatielink · 50 vragen</button>
+          </div>
+          <div class="home-trial">
             <a href="/test">Test met spelers</a>
             <button type="button" class="home-link" id="copyTrial">Kopieer testlink</button>
           </div>
@@ -242,16 +245,20 @@ const studioHome = (() => {
     find('#practice').onclick=busy(()=>studio.create(true));
     find('#practiceShort').onclick=busy(()=>studio.create(true,1,true));
     find('#create').onclick=busy(()=>createLegacy());
-    find('#copyTrial').onclick=busy(async()=>{
-      const {invite}=await api('/api/host/test-invite',{});
-      const url=location.origin+'/test#'+invite;
-      try{
-        await navigator.clipboard.writeText(url);
-        showToast('Testlink gekopieerd. Alleen voor je testers, 30 dagen geldig.');
-      }catch{
-        prompt('Kopieer de privélink voor je testers.',url);
-      }
-    });
+    function copyLink(id,endpoint,path,message){
+      find(id).onclick=busy(async()=>{
+        const {invite}=await api('/api/host/'+endpoint,{});
+        const url=location.origin+path+'#'+invite;
+        try{
+          await navigator.clipboard.writeText(url);
+          showToast(message);
+        }catch{
+          prompt('Kopieer deze privélink. Hij is 30 dagen geldig.',url);
+        }
+      });
+    }
+    copyLink('#copyTrial','test-invite','/test','Testlink gekopieerd. Alleen voor je testers, 30 dagen geldig.');
+    copyLink('#copyNight','night-invite','/avond','Presentatielink gekopieerd. Alleen voor quizmasters, 30 dagen geldig.');
     find('#homeJump').onsubmit=busy(()=>studio.create(true,Number(find('#practiceQuestion').value)));
     home.querySelectorAll('[data-jump]').forEach(button=>button.onclick=busy(()=>studio.create(true,Number(button.dataset.jump))));
     const dialog=find('#codeDialog'),error=find('#codeError');

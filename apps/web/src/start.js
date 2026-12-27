@@ -16,7 +16,7 @@ function landing(){
     '<div id="previous"></div><form class="form" id="joinForm"><label for="code">Spelcode van het tv-scherm</label>'+
     '<div class="code-row"><input id="code" maxlength="20" inputmode="numeric" enterkeyhint="go" autocomplete="off" spellcheck="false" placeholder="10 cijfers" required>'+
     '<button class="primary">Doe mee <span aria-hidden="true">→</span></button></div></form>'+
-    '<a class="small" href="/host">Quizmaster inloggen</a>');
+    '<a class="small" href="/host">Quizavond presenteren</a>');
   document.querySelector('#joinForm').onsubmit=e=>{
     e.preventDefault();
     const code=roomCode(document.querySelector('#code').value);
@@ -44,6 +44,7 @@ async function launch(){
   const [page,code]=route;
   if(page==='video')return (await api('/api/host/session')).authenticated ? videoEditor() : login();
   if(page==='test')return trial.launch(code);
+  if(page==='avond')return quizNight.launch(code);
   if(page==='host')return hostHome();
   if(page==='join'){
     try{

@@ -2,6 +2,14 @@
 
 Besloten live quiz voor de kampavond in Malmedy. Het project gebruikt een Cloudflare Worker, één SQLite Durable Object per sessie, WebSockets en een eigen KV-namespace voor de beelden. De vragenbank, antwoorden, teambeelden, hashes en geheime sleutels blijven buiten Git. De frontend en de server gebruiken JavaScript zonder runtime-afhankelijkheden. De TypeScript-domeinkern is een apart referentiemodel.
 
+## Een quizavond starten zonder wachtwoord
+
+Open de **privélink voor de quizmasters** op de presentatielaptop. Kies **Start quizavond**. Je krijgt de volledige quiz met 50 vragen, zonder fictieve spelers. Laat de spelers op de tv de QR-code scannen of de tien cijfers overnemen. Zodra er een speler is aangemeld kun je na de intro de eerste vraag openen.
+
+Bij een onderbreking open je op dezelfde laptop in dezelfde browser `/avond` en kies je **Hervat**. Houd de browsergegevens intact. De bediening van een spel is maximaal 24 uur beschikbaar. Download de uitslag via **Meer → Download scores**. Een andere browser kan met de privélink een eigen avond starten. Elke avond heeft een eigen spelerslijst en scores.
+
+De beheerder maakt een nieuwe link via **Programma → Kopieer presentatielink · 50 vragen**. Deze is 30 dagen geldig. Deel hem alleen met de quizmasters. De korte testlink blijft beschikbaar voor vijf vragen. De aparte regie en het maken van links blijven achter de beheerlogin op `/host?beheer`.
+
 ## Een HD-proef maken
 
 Kies na de [eenmalige installatie](tools/video/README.md) op de presentatielaptop `npm run video:studio`. Open de lokale koppeling, kies je video, vink **Extra beeldherstel** aan en kies **Premium · 1080p**. Klik op **Maak HD-video**. Je kunt de kopie terugkijken, controleren en downloaden zonder de quiz te wijzigen. Het gewone scherm op de website kan dezelfde instellingen opslaan voor gebruik op je laptop.
@@ -32,9 +40,9 @@ Kies als quizmaster in Studio **Programma → Kopieer testlink**. De privélink 
 3. Met **Meer** spring je naar een andere testvraag. Vanaf die vraag worden de teststemmen en punten opnieuw opgebouwd. Na afloop kun je een nieuw spel maken. Een onderbroken test kan in dezelfde browser worden hervat. Een spelsessie duurt maximaal 24 uur.
 4. Meld problemen met het vraagnummer en het gebruikte toestel. De link voor testers verleent geen toegang tot de gewone quizmasterbediening.
 
-## De hele avond met één laptop
+## De hele avond met één laptop als beheerder
 
-1. Sluit de tv aan, dupliceer het laptopscherm en kies de tv als geluidsuitgang. Open `/host` in één venster. Log in en kies **Beeld & geluid**. Controleer de 60 online bestanden en luister naar **Test geluid**. De bestandscontrole telt de beschikbare namen. De korte oefening test het afspelen.
+1. Sluit de tv aan, dupliceer het laptopscherm en kies de tv als geluidsuitgang. Open `/host?beheer` in één venster. Log in en kies **Beeld & geluid**. Controleer de 60 online bestanden en luister naar **Test geluid**. De bestandscontrole telt de beschikbare namen. De korte oefening test het afspelen.
 2. Kies **Programma → Oefen 5 vragen** voor de route langs vraag 1, 6, 30, 41 en 50. Met **Oefenen** op de startpagina doorloop je ook de intro en alle vragen. Oefenen heeft een eigen spelcode en laat geen deelnemers toe. Je sluit in deze stand zelf de antwoorden met spatie.
 3. Kies **Studio → Start quizavond**. Zet het scherm groot met **F**. Laat iedereen de QR-code scannen of op het getoonde webadres de tien cijfers van de spelcode invullen. Iedereen speelt onder een eigen naam. De fotoregen en het aantal deelnemers verschijnen in de lobby. Een extra proefspeler kan via **Meer → Deelnemers → Open als speler** meedoen. Verwijder deze voor de start.
 4. Druk op **spatie** voor de intro. Als de browser geluid tegenhoudt, klik je op **Start intro met geluid**. De QR-code komt na afloop terug. Wacht tot iedereen er is. De volgende druk start vraag 1 en sluit de inschrijving. De vragen en fragmenten verschijnen op het grote scherm. Deelnemers tikken op hun telefoon op één van de gekleurde knoppen met letter en antwoordtekst. Na bevestiging ligt hun keuze vast. Na onthulling zien ze hun eigen punten.

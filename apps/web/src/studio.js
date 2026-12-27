@@ -4,6 +4,7 @@
 const studio=(()=>{
   let active=false, shortTour=false, screen=null, inFlight=null, lastPress=-Infinity, hideHandle;
   let previous='', deferredEnd=null, failed=null, intro=false, remoteStatus='';
+  const night=location.pathname.startsWith('/avond');
   const el=id=>document.getElementById(id);
   const extended=()=>!!screen&&!screen.closed;
   const targetScreen=()=>role==='display'&&!active&&location.hash==='#screen'&&window.opener;
@@ -29,19 +30,20 @@ const studio=(()=>{
     if(!/^[A-F0-9]{10}$/.test(code))throw Error('Ongeldige spelcode.');
     const view=await api('/api/room/'+code+'/snapshot?role=display');
     if(route[0]==='test'&&!view.trial)throw Object.assign(Error('Dit is geen testspel.'),{status:403});
+    if(night&&(!view.studio||view.practice||view.trial))throw Object.assign(Error('Dit is geen quizavond.'),{status:403});
     if(!view.studio){
       if(confirm('Dit spel heeft een apart regiescherm met de juiste antwoorden. Staat de tv op een ander scherm?'))startRoom(code,'host');
       return;
     }
     active=true;
-    rememberRoom(view.trial?'trial':view.practice?'practice':'host',code);
+    rememberRoom(night?'night':view.trial?'trial':view.practice?'practice':'host',code);
     room=code;
     shortTour=view.practice&&short;
     try{if(view.practice&&localStorage.getItem('h4-short-room')===code)shortTour=true}catch{}
     let duration=null;
     try{duration=localStorage.getItem(durationKey())}catch{}
     setDuration(duration===null?(view.practice?0:30):Number(duration));
-    history.replaceState(null,'',view.trial?'/test/'+code:'/host?present='+code);
+    history.replaceState(null,'',night?'/avond/'+code:view.trial?'/test/'+code:'/host?present='+code);
     document.body.classList.add('studio-live');
     startRoom(code,'display');
   }
@@ -61,7 +63,7 @@ const studio=(()=>{
   }
   function home(){
     stop();roomSync.stop();show.release();stopBoard();
-    location.replace(state?.trial?'/test':'/host');
+    location.replace(night?'/avond':state?.trial?'/test':'/host');
   }
   // An HTTP acknowledgement can race the live update. Wait for the accepted
   // revision before accepting another keyboard/mouse transition.
@@ -149,6 +151,8 @@ const studio=(()=>{
     if(failed?.context===stamp())return {action:'retry',label:'Opnieuw proberen'};
     if(inFlight)return {action:null,label:'Bezig…'};
     if(state.phase==='LOBBY'&&intro)return {action:null,label:'Intro speelt'};
+    if(night&&state.phase==='FINISHED')return {action:'home',label:'Terug naar start'};
+    if(night&&state.phase==='LOBBY'&&state.introDone&&!state.count)return {action:null,label:'Wacht op de eerste speler'};
     return primaryStep(state,shortTour);
   }
   function advance(){
@@ -275,7 +279,7 @@ const studio=(()=>{
       (phase==='LOBBY'&&!state.practice?button('managePlayers','Deelnemers'):'')+
       (!state.practice?'<a class="stage-link" href="/api/room/'+room+'/results" download>Download scores</a>':'')+
       (phase==='REVEALED'&&!state.result.void?button('cancelQuestion','Vraag ongeldig maken'):'')+
-      button('toStudio',state.trial?'Terug naar de test':'Terug naar Studio')+'</div>'+
+      button('toStudio',night?'Terug naar start':state.trial?'Terug naar de test':'Terug naar Studio')+'</div>'+
       '<label class="choose-time">Antwoordtijd volgende vragen<select id="stageDuration">'+
       [0,15,30,45,60].map(n=>'<option value="'+n+'" '+(n===seconds?'selected':'')+'>'+(n?n+' sec':'Geen timer')+'</option>').join('')+'</select></label>'+
       show.tools()+'<p class="shortcuts">Spatie · Verder &nbsp; P · Pauze &nbsp; R · Herhaal &nbsp; Q · QR-code &nbsp; F · Volledig scherm</p>');

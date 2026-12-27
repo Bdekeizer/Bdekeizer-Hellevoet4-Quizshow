@@ -7,7 +7,10 @@ function bindLogout(){
 }
 async function hostHome(){
   const session=await api('/api/host/session');
-  if(!session.authenticated)return login();
+  if(!session.authenticated){
+    if(session.canPresent&&!new URLSearchParams(location.search).has('beheer'))return location.replace('/avond');
+    return login();
+  }
   const code=new URLSearchParams(location.search).get('present');
   if(code&&/^[A-F0-9]{10}$/.test(code)){
     try{return await studio.enter(code)}

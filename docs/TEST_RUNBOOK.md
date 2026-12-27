@@ -97,3 +97,9 @@ De aanvullende proef `npm run test:hd:browser` vereist dezelfde HD-installatie, 
 Controleer op laptop en aanraakscherm dat de eerste seconde vrij blijft van knoppen en tijd, ook als de muis op de film stilstaat. Beweeg over de film, laat de muis rusten, verlaat de speler en probeer Tab, aanraken, pauze, hervatten, Escape en opnieuw afspelen. Controleer intro, kijkvragen, VAR-aanloop en afloop, een mislukte start en herstel via de lokale reserve. Controleer dat de telefoon wacht tot het filmfragment afgelopen is. Pas daarna mogen de vraag, antwoordopties en stemtijd verschijnen.
 
 Voer lokaal `python3 tests/one_screen_browser.py`, `python3 tests/studio_browser.py`, `python3 tests/framing_browser.py` en `python3 tests/studio_recovery.py` uit zoals in de README. Met `python3 tests/offline_video_browser.py` wordt een tijdelijk pakket met testbeelden aangemaakt. Controleer na publicatie in een eigen testavond ook vraag 6 en beide VAR-paren met een telefoon.
+
+## 0.9.1 Presentatielink
+
+Open de presentatielink in een schoon profiel. Controleer dat de link uit de adresbalk verdwijnt, kies Start quizavond en controleer dat er nul fictieve deelnemers zijn. Scan de QR-code met een tweede browser en stem op een echte vraag. Herlaad tijdens het spel en hervat ook via de startpagina. Controleer dat een andere presentator, een tester en een speler dit spel niet kunnen bedienen. Controleer de score-export en de toegang tot een apart tv-venster.
+
+Start de lokale server zoals bij de Studio-proef en gebruik `python3 tests/night_browser.py` voor de controle met vier afzonderlijke browserprofielen. Gebruik voor de proef buiten de lokale omgeving een nieuwe eigen avond. Deel de presentatielink nooit via het scherm of het logboek.
