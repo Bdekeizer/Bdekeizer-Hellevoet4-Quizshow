@@ -1,6 +1,7 @@
 /** Authoritative, serializable game state. All operations run synchronously inside a room transaction. */
 export const ROUNDS = ['Foute humor','Hellevoet 4','Voetbalkennis','VAR-room'];
 const TRIAL_QUESTIONS = [1,6,30,41,50];
+const EXTENDED_DURATION_MS=30000;
 const TRIAL_BOTS = ['Bot · De Spits','Bot · De Keeper','Bot · De Linksback','Bot · De Nummer 10','Bot · De Grensrechter'];
 export class GameError extends Error {
   constructor(code, status=409){super(code);this.code=code;this.status=status}
@@ -48,13 +49,30 @@ export function join(s,name,id,tokenHash){
   s.players.push({id,name,tokenHash});s.revision++;
   return id
 }
-// The remaining time is authoritative. Pausing shifts the deadline, never
-// the original budget. A stored vote keeps its value through reload and reveal.
+// The server clock stops during a pause. A saved vote keeps its value.
 function pointsIfCorrect(s,now){
   if(s.deadline===null)return 1000;
   if(!s.durationMs)return 100; // an older question already open during deployment
-  const fraction=Math.min(1,Math.max(0,(s.deadline-now)/s.durationMs));
-  return Math.round(500+500*fraction);
+  const scale=s.scoringDurationMs??s.durationMs;
+  return Math.min(1000,Math.round(500+500*Math.max(0,s.deadline-now)/scale));
+}
+function setTimer(s,deadline,now){
+  s.deadline=deadline;
+  s.remaining=null;
+  s.durationMs=deadline===null?null:deadline-now;
+  s.scoringDurationMs=s.durationMs;
+}
+function extendTimer(s,now){
+  const extra=EXTENDED_DURATION_MS-s.durationMs;
+  if(!s.durationMs||extra<=0)fail('CANNOT_EXTEND');
+  const left=s.phase==='PAUSED'?s.remaining:s.deadline-now;
+  if(!(left>0))fail('CANNOT_EXTEND');
+  // Stretch only the bonus still available. A later vote can never earn
+  // more than one cast just before the extension.
+  s.scoringDurationMs=s.durationMs*(left+extra)/left;
+  s.durationMs=EXTENDED_DURATION_MS;
+  if(s.phase==='PAUSED')s.remaining+=extra;
+  else s.deadline+=extra;
 }
 export function castVote(s,id,{questionId,optionId,commandId,previousVoteId,trialTurn},now){
   tick(s,now);
@@ -140,7 +158,7 @@ export function command(s,c,now){
   if(s.trial&&s.trialTurn>0&&c.trialTurn!==s.trialTurn)fail('STALE_STATE');
   const allowed=(...phases)=>{if(!phases.includes(s.phase))fail('WRONG_PHASE')};
   function openDeadline(){
-    const seconds=c.seconds;
+    const seconds=c.seconds===undefined?15:c.seconds;
     if(seconds!==null&&(!Number.isInteger(seconds)||seconds<5||seconds>180))fail('INVALID_TIMER',400);
     return seconds===null?null:now+seconds*1000;
   }
@@ -153,8 +171,8 @@ export function command(s,c,now){
       s.trialTurn++;
       if(c.type==='JUMP')resetTrialFrom(s,index);
     }
-    s.index=index;s.phase=immediate?'OPEN':'MEDIA';s.deadline=deadline;s.remaining=null;
-    s.durationMs=deadline===null?null:deadline-now;
+    s.index=index;s.phase=immediate?'OPEN':'MEDIA';
+    setTimer(s,deadline,now);
     if(immediate&&s.trial)voteForBots(s,now);
     if(s.studio){
       s.breakStartedAt=null;
@@ -200,11 +218,12 @@ export function command(s,c,now){
     case 'OPEN':{
       allowed('MEDIA');
       if(s.studio&&q(s).media?.before&&(!s.currentMediaId||c.currentMediaId!==s.currentMediaId))fail('STALE_MEDIA');
-      s.deadline=openDeadline();s.durationMs=s.deadline===null?null:s.deadline-now;s.phase='OPEN';
+      setTimer(s,openDeadline(),now);s.phase='OPEN';
       if(s.studio)s.currentMediaId=null;
       if(s.trial)voteForBots(s,now);
       break
     }
+    case 'EXTEND':allowed('OPEN','PAUSED');extendTimer(s,now);break;
     case 'PAUSE':allowed('OPEN');s.remaining=s.deadline===null?null:Math.max(0,s.deadline-now);s.deadline=null;s.phase='PAUSED';break;
     case 'RESUME':allowed('PAUSED');s.deadline=s.remaining===null?null:now+s.remaining;s.remaining=null;s.phase='OPEN';break;
     case 'CLOSE':allowed('OPEN','PAUSED');s.deadline=null;s.remaining=null;s.phase='CLOSED';break;
@@ -276,6 +295,7 @@ export function createProjector(s,now){
   }
   const base={
     code,mode,phase,revision,serverNow:now,deadline,remaining,total:50,
+    durationMs:phase==='OPEN'||phase==='PAUSED'?s.durationMs??null:null,
     count:players.length,voteCount,question:projectQuestion(question,phase,revealed,false),
     ownVote:null,ownScore:null
   };

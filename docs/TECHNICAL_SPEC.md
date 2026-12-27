@@ -166,3 +166,11 @@ Een besloten presentatielink op `/avond#…` geeft dertig dagen toegang tot **St
 De laatst geaccepteerde keuze per speler telt. Tijdens OPEN kan de speler van optie wisselen, ook nadat iedereen heeft gestemd. De server sluit bij de deadline of op verzoek van de quizmaster. Alleen zonder timer of bij een test met uitsluitend bots sluit Studio na de laatste stem. Pauzeren, sluiten en het bereiken van de deadline blokkeren wijzigingen. Een herhaald verzoek mag geen oude stem terugzetten. Wijzigingen verwijzen daarom naar het nummer van de laatst bevestigde stem van deze speler.
 
 Bij een goed antwoord is de score 500 plus 500 maal het resterende deel van de stemtijd, afgerond op hele punten. De server berekent die waarde bij de laatste keuze. Een tweede tik op dezelfde optie heeft geen effect. Het fragment en pauzes tellen niet mee. Zonder timer is een juist antwoord 1.000 punten waard. Een onjuist, ontbrekend of vervallen antwoord levert nul op. Onthulling, klassement en export gebruiken dezelfde telling. Reeds toegekende punten veranderen niet.
+
+## 0.11.0 Antwoordtijd
+
+Nieuwe quizavonden en testavonden starten met 15 seconden per vraag. De presentator kan in Meer voor komende stemrondes kiezen uit 15, 20, 25 of 30 seconden of zonder timer spelen. De oefenstand blijft standaard handmatig. Een bestaande voorkeur in dezelfde kamer blijft behouden.
+
+De presentator kan een open of gepauzeerde korte timer één keer verlengen tot 30 seconden totale speeltijd. De server voegt alleen het verschil toe. Na de deadline kan dit niet meer. De volgende vraag gebruikt weer de ingestelde voorkeur. Alle schermen krijgen dezelfde bijgewerkte deadline of resterende pauzetijd.
+
+Eerder opgeslagen punten blijven gelijk. Vanaf het verlengmoment verdelen we de dan resterende snelheidsbonus lineair over de langere resterende tijd, zodat niemand door te wachten meer punten verdient. De video en pauzes tellen nooit mee.

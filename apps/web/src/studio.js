@@ -9,11 +9,6 @@ const studio=(()=>{
   const extended=()=>!!screen&&!screen.closed;
   const targetScreen=()=>role==='display'&&!active&&location.hash==='#screen'&&window.opener;
   const stamp=()=>[room,state?.phase,state?.question?.id,state?.currentMediaId,state?.trialTurn].join('|');
-  const durationKey=()=> 'h4-duration-'+room;
-  function setDuration(value){
-    seconds=[0,15,30,45,60].includes(value)?value:30;
-    try{localStorage.setItem(durationKey(),String(seconds))}catch{}
-  }
   async function create(practice,ordinal,short=false){
     const result=await api('/api/host/create',{mode:'individual',studio:true,practice});
     rememberRoom(practice?'practice':'host',result.code);
@@ -40,9 +35,7 @@ const studio=(()=>{
     room=code;
     shortTour=view.practice&&short;
     try{if(view.practice&&localStorage.getItem('h4-short-room')===code)shortTour=true}catch{}
-    let duration=null;
-    try{duration=localStorage.getItem(durationKey())}catch{}
-    setDuration(duration===null?(view.practice?0:30):Number(duration));
+    restoreDuration(view.practice);
     history.replaceState(null,'',night?'/avond/'+code:view.trial?'/test/'+code:'/host?present='+code);
     document.body.classList.add('studio-live');
     startRoom(code,'display');
@@ -168,6 +161,9 @@ const studio=(()=>{
     }
     return command(a);
   }
+  function extendTime(){
+    if(!inFlight&&canExtendTime())command('EXTEND');
+  }
   function pause(){
     if(inFlight||!state)return;
     if(['OPEN','PAUSED'].includes(state.phase))return command(state.phase==='OPEN'?'PAUSE':'RESUME');
@@ -192,10 +188,12 @@ const studio=(()=>{
     document.body.insertAdjacentHTML('beforeend',
       '<nav id="studioBar" aria-label="Presentatie"><button id="more" aria-haspopup="dialog">••• &nbsp;Meer</button>'+
       '<span id="practiceFlag" hidden>Oefenen</span><span id="liveHint"></span>'+
+      '<button id="extendTime" hidden aria-keyshortcuts="T" title="Verleng alleen deze vraag tot 30 seconden (T)">Verleng tot 30 s</button>'+
       '<span class="key-tip">Spatie</span><button id="advance" class="primary" aria-live="polite"></button></nav>'+
       '<dialog id="studioDialog" aria-labelledby="modalHeading"></dialog>');
     el('advance').onclick=()=>{el('advance').blur();advance()};
     el('more').onclick=menu;
+    el('extendTime').onclick=extendTime;
     el('studioDialog').onclose=()=>{el('more')?.blur();touch()};
   }
   function breakClock(){
@@ -223,6 +221,9 @@ const studio=(()=>{
     if(changed)btn.textContent=a.label;
     btn.disabled=!a.action;
     el('more').disabled=!!inFlight;
+    el('extendTime').hidden=!canExtendTime();
+    el('extendTime').disabled=!!inFlight;
+    if(el('extendVote'))el('extendVote').hidden=!canExtendTime();
     el('practiceFlag').hidden=!state.practice&&!state.trial;
     el('practiceFlag').textContent=state.trial?'Testavond':shortTour?'Korte oefenronde':'Oefenen';
     const video=state.phase==='MEDIA'||state.phase==='OUTCOME';
@@ -268,7 +269,10 @@ const studio=(()=>{
     const shortcuts=state.trial?'<section class="trial-skip"><h3>Ga naar een testvraag</h3>'+
       '<div>'+[1,6,30,41,50].map(n=>'<button data-trial-jump="'+n+'">'+n+'</button>').join('')+'</div>'+
       '<p>Bij teruggaan speel je vanaf die vraag opnieuw. Eerdere punten blijven staan.</p></section>':'';
-    const d=dialog(state.trial?'Testavond':'Presentatie',shortcuts+practice+'<div class="stage-options">'+
+    const duration='<label class="choose-time">'+(voting?'Tijd voor volgende vragen':'Antwoordtijd')+
+      '<select id="stageDuration">'+durationOptions()+'</select></label>';
+    const d=dialog(state.trial?'Testavond':'Presentatie',duration+shortcuts+practice+'<div class="stage-options">'+
+      (canExtendTime()?button('extendVote','Verleng deze vraag tot 30 s'):'')+
       (phase==='LOBBY'?(!state.introDone?button('skipIntro','Intro overslaan'):button('restartIntro','Intro opnieuw')):'')+
       (voting?button('pauseVote',phase==='OPEN'?'Pauzeer timer':'Hervat timer')+button('earlyClose','Sluit antwoorden'):'')+
       (video?button('repeatVideo','Herhaal video')+(!voting?button('stopVideo','Pauzeer / speel af'):''):'')+
@@ -281,9 +285,7 @@ const studio=(()=>{
       (!state.practice?'<a class="stage-link" href="/api/room/'+room+'/results" download>Download scores</a>':'')+
       (phase==='REVEALED'&&!state.result.void?button('cancelQuestion','Vraag ongeldig maken'):'')+
       button('toStudio',night?'Terug naar start':state.trial?'Terug naar de test':'Terug naar Studio')+'</div>'+
-      '<label class="choose-time">Antwoordtijd volgende vragen<select id="stageDuration">'+
-      [0,15,30,45,60].map(n=>'<option value="'+n+'" '+(n===seconds?'selected':'')+'>'+(n?n+' sec':'Geen timer')+'</option>').join('')+'</select></label>'+
-      show.tools()+'<p class="shortcuts">Spatie · Verder &nbsp; P · Pauze &nbsp; R · Herhaal &nbsp; Q · QR-code &nbsp; F · Volledig scherm</p>');
+      show.tools()+'<p class="shortcuts">Spatie · Verder &nbsp; T · Verleng tot 30 s &nbsp; P · Pauze &nbsp; R · Herhaal &nbsp; Q · QR-code &nbsp; F · Volledig scherm</p>');
     function bind(id,fn){if(el(id))el(id).onclick=()=>{d.close();fn()}}
     d.querySelectorAll('[data-trial-jump]').forEach(button=>button.onclick=()=>{
       d.close();command('JUMP',{ordinal:Number(button.dataset.trialJump)});
@@ -295,6 +297,7 @@ const studio=(()=>{
       d.close();command('JUMP',{ordinal});
     };
     bind('skipIntro',skipIntro);bind('restartIntro',replay);
+    bind('extendVote',extendTime);
     bind('pauseVote',pause);bind('earlyClose',()=>command('CLOSE'));
     bind('repeatVideo',replay);bind('stopVideo',pause);
     bind('scoresNow',()=>command('STANDINGS'));bind('breakNow',()=>command('BREAK'));
@@ -331,13 +334,14 @@ const studio=(()=>{
     if(!active||!state||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
     if(document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
     const k=e.key.toLowerCase();
-    if(![' ','arrowright','p','r','q','f','escape'].includes(k))return;
+    if(![' ','arrowright','p','t','r','q','f','escape'].includes(k))return;
     if(k===' '&&e.target.closest?.('video,button,a,summary')&&e.target.id!=='advance')return;
     e.preventDefault();
     if(e.repeat||inFlight)return;
     touch();
     if(k===' '||k==='arrowright')advance();
     else if(k==='p')pause();
+    else if(k==='t')extendTime();
     else if(k==='r')replay();
     else if(k==='q')qr();
     else if(k==='f')fullscreen();

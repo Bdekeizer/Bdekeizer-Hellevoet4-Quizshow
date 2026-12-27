@@ -66,3 +66,9 @@ De server controleert ondertekende rechten voor het starten en voor de eigen kam
 Een getimede vraag blijft na de laatste stem open zodat iedereen tot het einde kan wisselen. De presentator kan eerder sluiten. De server vervangt de keuze alleen als de wijziging naar de actuele stem verwijst. Dat voorkomt dat een vertraagd bericht een latere keuze overschrijft. De laatst geaccepteerde wijziging bepaalt de tijd voor de bonus. Nogmaals dezelfde optie kiezen heeft geen effect.
 
 Een goed antwoord is minimaal 500 punten waard. De resterende fractie van de stemtijd levert maximaal 500 extra punten op. Bij een vraag zonder timer of bij spelen op papier krijgt iedereen met een goed antwoord 1.000 punten. Afgeronde vragen van bestaande spellen behouden hun eerdere waardering. De correctie van de eerste VAR-vraag staat in de nieuwe privépublicatie en geldt voor nieuwe spellen.
+
+## Antwoordtijd in 0.11.0
+
+De gewone quizavond en de proef met vijf testspelers beginnen op 15 seconden. Via Meer kiest de presentator een voorkeur per spel en browser. De knop **Verleng tot 30 s** en de toets **T** gelden alleen voor de huidige vraag. Een druk op de spatiebalk tijdens het stemmen blijft zonder effect. Eerdere kamers mogen een opgeslagen voorkeur van 45 of 60 seconden behouden.
+
+De server berekent zelf hoeveel tijd erbij mag en verzet het alarm. Voor het verlengen wordt de actuele snelheidsbonus vastgelegd als bovengrens voor de resterende tijd. Eerder gegeven antwoorden houden hun waarde en een latere keuze verdient nooit meer door de verlenging. Een tweede verzoek kan de eindtijd niet nogmaals opschuiven.

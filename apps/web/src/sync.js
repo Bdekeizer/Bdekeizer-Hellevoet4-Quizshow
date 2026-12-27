@@ -145,6 +145,7 @@ function endSession(error){
 }
 function startRoom(code,r){
   roomSync.stop();role=r;room=code;state=null;renderKey='';
+  if(role==='host')restoreDuration();
   bc=typeof BroadcastChannel==='function'?new BroadcastChannel('h4-'+code):null;
   if(bc)bc.onmessage=({data})=>{
     const target=document.querySelector('#tvStatus');

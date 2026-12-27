@@ -64,6 +64,7 @@ function hostControls(){
       if(state.phase!=='BREAK')add('BREAK','Pauze');
       if(state.phase==='REVEALED'&&!state.result.void)add('VOID','Verklaar vraag ongeldig');
   }
+  if(canExtendTime())add('EXTEND','Verleng tot 30 s');
   return controls.join('');
 }
 function hostPanel(){
@@ -81,8 +82,7 @@ function hostPanel(){
 function renderHost(){
   const lobby=state.phase==='LOBBY',scores=['FINISHED','STANDINGS'].includes(state.phase);
   const timer=state.phase!=='FINISHED'&&state.phase!=='OPEN'&&state.phase!=='PAUSED'&&state.phase!=='CLOSED'&&state.phase!=='OUTCOME'
-    ?'<label for="duration">Antwoordtijd</label><select id="duration"><option value="0">Geen timer</option><option value="15">15 sec</option>'+
-      '<option value="30">30 sec</option><option value="45">45 sec</option><option value="60">60 sec</option></select>':'';
+    ?'<label for="duration">Antwoordtijd</label><select id="duration">'+durationOptions()+'</select>':'';
   const autoOption=lobby||['REVEALED','STANDINGS','BREAK'].includes(state.phase)&&state.phase!=='FINISHED'
     ?'<label class="auto-open"><input type="checkbox" id="autoOpen" '+(autoOpen?'checked':'')+'> Tekstvragen direct openen</label>':'';
   const tally=lobby||scores||state.phase==='BREAK'?'':'<p class="tally"><strong id="votes"></strong> antwoorden</p>';
@@ -104,7 +104,7 @@ function renderHost(){
   const auto=document.querySelector('#autoOpen');
   if(auto)auto.onchange=()=>{autoOpen=auto.checked;try{localStorage.setItem('h4-auto-open',String(autoOpen))}catch{}};
   const select=document.querySelector('#duration');
-  if(select){select.value=String(seconds);select.onchange=()=>seconds=Number(select.value)}
+  if(select)select.onchange=()=>setDuration(Number(select.value));
   document.querySelectorAll('[data-command]').forEach(el=>el.onclick=busy(async()=>{
     if(el.dataset.command==='VOID'&&!confirm('Deze vraag ongeldig verklaren?'))return;
     await sendCommand(el.dataset.command);

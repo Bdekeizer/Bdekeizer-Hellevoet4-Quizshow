@@ -16,6 +16,7 @@ with sync_playwright() as pw:
     assert host.evaluate("getComputedStyle(document.documentElement).colorScheme")=='dark'
     host.click('#create')
     assert host.is_checked('#autoOpen')
+    assert host.input_value('#duration') == '15'
     host.select_option('#duration','0')
     with ctx.expect_page() as popup:
         host.click('.player-test')
@@ -49,7 +50,14 @@ with sync_playwright() as pw:
     host.uncheck('#autoOpen');host.click('[data-command=NEXT]')
     player.wait_for_selector('#voteState.waiting-state')
     assert player.locator('.answer:enabled').count()==0
+    host.select_option('#duration','25')
     host.click('[data-command=OPEN]');player.wait_for_selector('.answer:enabled')
+    assert player.evaluate("state.durationMs === 25000")
+    deadline=player.evaluate("state.deadline")
+    host.click('[data-command=EXTEND]')
+    player.wait_for_function("() => state.durationMs === 30000")
+    assert player.evaluate("state.deadline") == deadline+5000
+    host.wait_for_selector('[data-command=EXTEND]',state='detached')
     host.click('[data-command=CLOSE]');host.click('[data-command=REVEAL]')
     phase(player, 'REVEALED', 3)
     assert player.evaluate("state.ownVote===null && state.ownDelta===0")

@@ -49,15 +49,21 @@ Kies als quizmaster in Studio **Programma → Kopieer testlink**. De privélink 
 5. Druk op **spatie** of **pijl-rechts** voor de actie rechtsonder. Tekstvragen openen direct. Bij 6–8 en 41–50 opent de stemming na het fragment. Met een timer blijft de vraag open tot de tijd om is, ook als iedereen al heeft gestemd. Eerder sluiten kan via **Meer → Sluit antwoorden**. Tijdens het stemmen doet spatie niets. Bij VAR start je eerst de afloop. Na de film kies je zelf het moment van onthullen. Gelijke scores delen dezelfde plaats.
 6. Na vraag 30 volgt de tussenstand, de bierpauze met een klok van 15 minuten en daarna vraag 31. Spatie hervat de show wanneer jullie klaar zijn. Na vraag 50 verschijnt de eindstand. De tv bladert per acht namen. Exporteer na elke ronde de stand via **Meer → Download scores**. Na de finale kan dit ook via **Resultaten**.
 
-**P** pauzeert of hervat de stemming of de actieve kijkfase. **R** herhaalt het fragment. **Q** toont de QR-code. **F** wisselt volledig scherm. Onder **Meer** staan ook vroeg sluiten, de tijd voor volgende vragen, een vraag ongeldig maken en terug naar Studio. De standaard is 30 seconden. Een speler die tijdelijk wegvalt blijft meetellen tot de tijd om is.
+**P** pauzeert of hervat de stemming of de actieve kijkfase. **R** herhaalt het fragment. **Q** toont de QR-code. **F** wisselt volledig scherm. Onder **Meer** staan ook vroeg sluiten, de tijd voor volgende vragen, een vraag ongeldig maken en terug naar Studio. Een speler die tijdelijk wegvalt blijft meetellen tot de tijd om is.
 
 Bij een uitgebreid bureaublad kan **Meer → Open apart tv-venster** de video op een tweede scherm afspelen. Sluit dat venster om op de laptop door te gaan. De oudere optie **Start regie met zichtbare antwoorden** toont oplossingen vooraf en is ongeschikt voor schermduplicatie.
+
+## Antwoordtijd instellen of verlengen
+
+Een nieuwe quizavond of testavond begint met **15 seconden per vraag**. Kies op de presentatielaptop **Meer → Antwoordtijd** voor 15, 20, 25 of 30 seconden of **Geen timer**. Tijdens het stemmen heet de instelling **Tijd voor volgende vragen**. De keuze blijft bewaard als je het spel op dezelfde laptop herlaadt. Oefenen begint zonder timer.
+
+Voor extra bedenktijd bij één vraag klik je op **Verleng tot 30 s** of druk je op **T**. Dit kan ook tijdens een pauze. Hebben de spelers al 10 seconden gebruikt, dan blijven er nog 20 over. Na het sluiten kun je de vraag niet meer verlengen. De volgende vraag gebruikt weer de ingestelde tijd.
 
 ## Antwoord wijzigen en punten verdienen
 
 Speel je mee met een telefoon of laptop, dan kun je in een testavond en in een volledige quizavond van antwoord wisselen. De bevestiging toont de geregistreerde letter. Controleer die als je op het laatste moment wisselt. Iedere speler telt één keer mee.
 
-Bij een goed antwoord krijg je 500 tot 1.000 punten. De tijd van je laatste wijziging bepaalt je score. Bij 30 seconden levert een goed antwoord na 3 seconden 950 punten op, na 15 seconden 750 en na 27 seconden 550. Nogmaals dezelfde optie aantikken verandert je score niet. De klok begint na het fragment en staat stil tijdens pauzes. Een fout of ontbrekend antwoord levert nul punten op.
+Bij een goed antwoord krijg je 500 tot 1.000 punten. De tijd van je laatste wijziging bepaalt je score. Bij de standaardtijd van 15 seconden levert een goed antwoord na 3 seconden 900 punten op, na 6 seconden 800 en na 12 seconden 600. Verleng je de timer, dan blijven de eerder verdiende punten staan. De resterende bonus wordt verdeeld over de nieuwe resterende tijd. Nogmaals dezelfde optie aantikken verandert je score niet. De klok begint na het fragment en staat stil tijdens pauzes. Een fout of ontbrekend antwoord levert nul punten op.
 
 Zonder timer levert een goed antwoord 1.000 punten op en sluit Studio zodra iedereen gekozen heeft. Bij een test zonder menselijke spelers sluit de vraag ook vanzelf. Gebruik voor het testen van wijzigingen dus minstens één telefoon.
 

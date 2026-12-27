@@ -107,3 +107,7 @@ Start de lokale server zoals bij de Studio-proef en gebruik `python3 tests/night
 ## 0.10.0 Wijzigen en snelheid
 
 Test met één echte deelnemer in de testavond en twee in de quizavond. Laat iedereen kiezen en wissel daarna van antwoord. Controleer dat de teller gelijk blijft, de laatste keuze na herladen terugkomt en de timer blijft lopen. Een tik op dezelfde optie of een herhaald verzoek mag de snelheid niet veranderen. Test pauze, hervatten, einde timer, handmatig sluiten en een vraag zonder timer. Controleer de score bij onthulling, het aantal goede antwoorden en de geëxporteerde stand. Controleer ook de vernieuwde uitleg van de eerste VAR-vraag na de afloop.
+
+## 0.11.0 Antwoordtijd
+
+Start met een telefoon in een nieuwe testavond. Controleer 15 seconden bij de eerste vraag. Stem, verleng de lopende vraag tot 30 seconden en controleer de extra tijd op tv en telefoon. Herlaad. Controleer dat de extra tijd slechts eenmaal is toegepast en de volgende vraag op 15 seconden begint. Herhaal met pauze en met een video. Kies ook 20, 25, 30 seconden en handmatig sluiten via Meer. Controleer dat een late klik geen gesloten vraag heropent en dat de snelheidspunten van eerdere stemmers gelijk blijven.

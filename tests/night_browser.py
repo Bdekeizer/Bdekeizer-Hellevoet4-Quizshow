@@ -73,6 +73,8 @@ def play(screen, first, second, code):
     screen.wait_for_function("() => state.count === 2")
     screen.click("#more")
     assert not screen.locator("[data-trial-jump], #jumpPractice").count()
+    assert screen.input_value("#stageDuration") == "15"
+    assert screen.locator("#stageDuration option").evaluate_all("opts=>opts.map(o=>o.value)") == ["15","20","25","30","0"]
     screen.click("#skipIntro")
     screen.wait_for_function("() => state.introDone === true")
     advance(screen)
@@ -83,7 +85,15 @@ def play(screen, first, second, code):
     screen.keyboard.press("p")
     for page in (screen, first, second):
         phase(page, "PAUSED", 1)
+        assert page.evaluate("state.durationMs === 15000")
     assert not first.locator(".answer:enabled").count()
+    remaining = screen.evaluate("state.remaining")
+    screen.keyboard.press("t")
+    for page in (screen, first, second):
+        page.wait_for_function("() => state.durationMs === 30000")
+        assert page.evaluate("state.phase === 'PAUSED' && state.deadline === null")
+        assert page.evaluate("state.remaining") == remaining + 15000
+    assert not screen.is_visible("#extendTime")
     screen.keyboard.press("p")
     phase(screen, "OPEN", 1)
     phase(first, "OPEN", 1)
@@ -95,6 +105,8 @@ def play(screen, first, second, code):
     phase(screen, "OPEN", 1)
     phase(first, "OPEN", 1)
     assert screen.evaluate("state.count === 2 && state.voteCount === 1")
+    assert screen.evaluate("state.durationMs === 30000 && seconds === 15")
+    assert not screen.is_visible("#extendTime")
     selected(first, "A")
 
     screen.goto(BASE + "/avond")
@@ -118,6 +130,30 @@ def play(screen, first, second, code):
         phase(phone, "REVEALED", 1)
         assert phone.evaluate("state.ownVote") == choice
         score_after(phone)
+
+    # A preference applies to following questions and survives presenter reload.
+    for n, duration in [(2, 20), (3, 25), (4, 30)]:
+        screen.click("#more")
+        screen.select_option("#stageDuration", str(duration))
+        screen.click("#dismiss")
+        screen.reload()
+        phase(screen, "REVEALED", n - 1)
+        advance(screen)
+        for page in (screen, first, second):
+            phase(page, "OPEN", n)
+            assert page.evaluate("state.durationMs") == duration * 1000
+        assert screen.is_visible("#extendTime") == (duration < 30)
+        if duration == 20:
+            deadline = screen.evaluate("state.deadline")
+            screen.click("#more")
+            screen.click("#extendVote")
+            first.wait_for_function("() => state.durationMs === 30000")
+            assert first.evaluate("state.deadline") == deadline + 10000
+        screen.click("#more")
+        screen.click("#earlyClose")
+        phase(screen, "CLOSED", n)
+        advance(screen)
+        phase(screen, "REVEALED", n)
 
 
 def run():

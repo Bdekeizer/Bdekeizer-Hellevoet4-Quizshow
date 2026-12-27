@@ -3,10 +3,34 @@ const app=document.querySelector('#app'), toast=document.querySelector('#toast')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rounds=['Foute humor','Hellevoet 4','Voetbalkennis','VAR-room'];
 const phases={LOBBY:'Lobby',MEDIA:'Vraag bekijken',OPEN:'Antwoorden open',PAUSED:'Gepauzeerd',CLOSED:'Antwoorden gesloten',OUTCOME:'VAR-afloop',REVEALED:'Antwoord',STANDINGS:'Tussenstand',BREAK:'Pauze',FINISHED:'Eindstand'};
-let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=30,autoOpen=true,room='',role='',bc=null,toastTimer;
+const defaultSeconds=15;
+const answerTimes=[15,20,25,30,0];
+let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=defaultSeconds,autoOpen=true,room='',role='',bc=null,toastTimer;
+// The preference is scoped to the presenting browser and this game. The
+// active question's clock always comes from the server, including on reload.
+function restoreDuration(practice=false){
+  let saved=null;
+  try{saved=localStorage.getItem('h4-duration-'+room)}catch{}
+  const value=Number(saved);
+  seconds=saved!==null&&[...answerTimes,45,60].includes(value)?value:practice?0:defaultSeconds;
+}
+function setDuration(value){
+  if(!answerTimes.includes(value))return;
+  seconds=value;
+  try{localStorage.setItem('h4-duration-'+room,String(value))}catch{}
+}
+function durationOptions(){
+  // Retain a longer pre-existing setting until its presenter selects a new one.
+  const values=answerTimes.includes(seconds)?answerTimes:[seconds,...answerTimes];
+  return values.map(n=>'<option value="'+n+'"'+(n===seconds?' selected':'')+'>'+
+    (n?n+' sec':'Geen timer')+'</option>').join('');
+}
+function canExtendTime(){
+  return (state.phase==='OPEN'||state.phase==='PAUSED')&&state.durationMs>0&&state.durationMs<30000;
+}
 const route=location.pathname.split('/').filter(Boolean);
 const showToast=(s)=>{toast.textContent=s;toast.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('active'),4200)};
-const errorText={NO_PLAYERS:'Laat eerst een speler meedoen of kies Oefenen.',OUTCOME_NOT_PLAYED:'Bekijk eerst de hele afloop.',STALE_MEDIA:'Dit fragment is al vervangen.',ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',STALE_VOTE:'Je keuze is al gewijzigd. Controleer je huidige antwoord.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
+const errorText={CANNOT_EXTEND:'Deze timer kan niet verder worden verlengd.',NO_PLAYERS:'Laat eerst een speler meedoen of kies Oefenen.',OUTCOME_NOT_PLAYED:'Bekijk eerst de hele afloop.',STALE_MEDIA:'Dit fragment is al vervangen.',ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',STALE_VOTE:'Je keuze is al gewijzigd. Controleer je huidige antwoord.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
 let photoCache=new Map();
 async function photoRain(code){
   const target=document.querySelector('.app');
@@ -222,7 +246,7 @@ function renderAudience(tv){
   show.bindTools();window.scrollTo(0,0);
 }
 function render(){
-  const k=[state.phase,state.trialTurn,state.question?.id,state.ownVote,state.result?.void,state.currentMediaId,
+  const k=[state.phase,state.durationMs,state.trialTurn,state.question?.id,state.ownVote,state.result?.void,state.currentMediaId,
     role==='host'&&state.phase==='LOBBY'?state.players.map(p=>p.id).join():'',
     role==='host'&&state.phase==='REVEALED'?state.revision:''].join('|');
   if(k!==renderKey){

@@ -12,6 +12,7 @@ export type QuestionState = Readonly<{
   question: PrivateQuestion;
   phase: Phase;
   durationMs: number | null;
+  scoringDurationMs: number | null;
   deadlineMs: number | null;
   remainingMs: number | null;
   votes: ReadonlyMap<string, OptionId>;
@@ -29,18 +30,19 @@ export function createQuestion(question: PrivateQuestion): QuestionState {
     throw new Error('INVALID_QUESTION');
   }
   return {
-    question, phase: 'MEDIA', durationMs: null, deadlineMs: null, remainingMs: null,
+    question, phase: 'MEDIA', durationMs: null, scoringDurationMs: null, deadlineMs: null, remainingMs: null,
     votes: new Map(), pointsIfCorrect: new Map()
   };
 }
 function requirePhase(state: QuestionState, ...allowed: Phase[]) {
   if (!allowed.includes(state.phase)) throw new Error('WRONG_PHASE');
 }
-export function open(state: QuestionState, nowMs: number, durationMs: number | null): QuestionState {
+export function open(state: QuestionState, nowMs: number, durationMs: number | null = 15000): QuestionState {
   requirePhase(state, 'MEDIA');
   if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs <= 0))
     throw new Error('INVALID_DURATION');
-  return { ...state, phase: 'OPEN', durationMs, deadlineMs: durationMs === null ? null : nowMs + durationMs };
+  return { ...state, phase: 'OPEN', durationMs, scoringDurationMs: durationMs,
+    deadlineMs: durationMs === null ? null : nowMs + durationMs };
 }
 export function close(state: QuestionState): QuestionState {
   requirePhase(state, 'OPEN', 'PAUSED');
@@ -49,6 +51,21 @@ export function close(state: QuestionState): QuestionState {
 export function expire(state: QuestionState, nowMs: number): QuestionState {
   if (state.phase === 'OPEN' && state.deadlineMs !== null && nowMs >= state.deadlineMs) return close(state);
   return state;
+}
+export function extend(state: QuestionState, nowMs: number): QuestionState {
+  requirePhase(state, 'OPEN', 'PAUSED');
+  const current = expire(state, nowMs);
+  if (current.phase === 'CLOSED') return current;
+  const durationMs = 30000;
+  const remaining = state.deadlineMs === null ? state.remainingMs : state.deadlineMs - nowMs;
+  if (state.durationMs === null || state.durationMs >= durationMs || remaining === null || remaining <= 0)
+    throw new Error('CANNOT_EXTEND');
+  const extended = remaining + (durationMs - state.durationMs);
+  // Keep the remaining bonus fraction unchanged at the instant of extension.
+  const scoringDurationMs = state.durationMs * extended / remaining;
+  return { ...state, durationMs, scoringDurationMs,
+    deadlineMs: state.phase === 'OPEN' ? nowMs + extended : null,
+    remainingMs: state.phase === 'PAUSED' ? extended : null };
 }
 export function pause(state: QuestionState, nowMs: number): QuestionState {
   requirePhase(state, 'OPEN');
@@ -69,9 +86,8 @@ export function submitVote(
   if (state.deadlineMs !== null && receivedAtMs >= state.deadlineMs) return { accepted: false, code: 'LATE' };
   if (!state.question.options.some(o => o.id === optionId)) return { accepted: false, code: 'INVALID_OPTION' };
   if (state.votes.get(participantId) === optionId) return { accepted: true, state };
-  // The deadline moves on resume. The original duration stays fixed.
-  const points = state.durationMs === null || state.deadlineMs === null
-    ? 1000 : Math.min(1000, Math.round(500 + 500 * (state.deadlineMs - receivedAtMs) / state.durationMs));
+  const points = state.scoringDurationMs === null || state.deadlineMs === null
+    ? 1000 : Math.min(1000, Math.round(500 + 500 * (state.deadlineMs - receivedAtMs) / state.scoringDurationMs));
   const votes = new Map(state.votes);
   const pointsIfCorrect = new Map(state.pointsIfCorrect);
   votes.set(participantId, optionId);
@@ -94,6 +110,7 @@ export function publicView(state: QuestionState) {
   };
   return {
     phase: state.phase, deadlineMs: state.deadlineMs, remainingMs: state.remainingMs,
+    durationMs: state.phase === 'OPEN' || state.phase === 'PAUSED' ? state.durationMs : null,
     voteCount: state.votes.size, question: publicQuestion,
     ...(state.phase === 'REVEALED' ? { result: {
       correctOptionId: state.question.correctOptionId, explanation: state.question.explanation

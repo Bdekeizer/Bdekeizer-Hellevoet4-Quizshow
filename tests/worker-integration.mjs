@@ -198,6 +198,37 @@ test('room alarm alternates between vote deadline and socket expiry without send
  t.mock.timers.setTime(end);await room.alarm();assert.equal(tv.closed,1008);
 });
 
+test('only the presenter can extend the room alarm and a stale alarm cannot close voting early',async t=>{
+ const start=Date.now(),expiresAt=start+60000;
+ t.mock.timers.enable({apis:['Date'],now:start});
+ let alarmAt,saved=createRoom('0123456789',demoBank,'individual',start);
+ const frames=[];
+ const tv={deserializeAttachment:()=>({role:'display',expiresAt}),send:msg=>frames.push(JSON.parse(msg))};
+ const room=new QuizRoom({getWebSockets:()=>[tv],
+   storage:{sql:{exec:()=>[]},setAlarm:async at=>{alarmAt=at}}},{});
+ room.read=()=>structuredClone(saved);room.write=s=>{saved=s};
+ const send=(input,role='host')=>room.fetch(new Request('https://internal/command',{
+   method:'POST',headers:{'x-role':role,'x-expires-at':String(expiresAt)},
+   body:JSON.stringify(input)
+ }));
+ const open={type:'START',expectedPhase:'LOBBY',questionId:null,autoOpen:true,commandId:'start'};
+ assert.equal((await send(open)).status,200);
+ assert.equal(alarmAt,start+15000);
+ t.mock.timers.setTime(start+8000);
+ const extend={type:'EXTEND',expectedPhase:'OPEN',questionId:'q01',commandId:'extend'};
+ assert.equal((await send(extend,'display')).status,403);
+ assert.equal(alarmAt,start+15000);
+ assert.equal((await send(extend)).status,200);
+ assert.equal(alarmAt,start+30000);
+ assert.equal(frames.at(-1).deadline,alarmAt);
+ t.mock.timers.setTime(start+15000);
+ await room.alarm();
+ assert.equal(saved.phase,'OPEN');assert.equal(alarmAt,start+30000);
+ t.mock.timers.setTime(alarmAt);
+ await room.alarm();
+ assert.equal(saved.phase,'CLOSED');assert.equal(frames.at(-1).phase,'CLOSED');
+});
+
 test('Studio preflight checks KV inventory without downloading media; rehearsal rejects joins',async()=>{
  const auth=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
  for(const path of ['/api/host/preflight','/api/host/program']){
