@@ -29,7 +29,7 @@ const studioHome = (() => {
           <button class="primary" id="startNight">Start quizavond <span aria-hidden="true">→</span></button>
           <button id="practice">Oefenen</button>
         </div>
-        <p id="homeHint">De QR-code verschijnt op dit scherm.</p>
+        <p id="homeHint">Presenteer op dit scherm. Spelers doen mee met de QR-code of spelcode en antwoorden op hun telefoon.</p>
       </div>
       <footer class="home-links">
         <button id="homeCheck" class="home-link" aria-controls="home-media">Media controleren…</button>
@@ -117,7 +117,7 @@ const studioHome = (() => {
       <h2 id="enterTitle">Open een sessie</h2>
       <form class="form" id="enterCode">
         <label for="resumeCode">Spelcode</label>
-        <input id="resumeCode" maxlength="10" required autocomplete="off" spellcheck="false" placeholder="10 tekens" autofocus>
+        <input id="resumeCode" maxlength="20" inputmode="numeric" required autocomplete="off" spellcheck="false" placeholder="10 cijfers" autofocus>
         <p id="codeError" role="alert" hidden></p>
         <button class="primary" id="openExisting">Open sessie</button>
         <button type="button" id="cancelCode">Annuleren</button>
@@ -260,9 +260,9 @@ const studioHome = (() => {
     });
     find('#cancelCode').onclick=()=>dialog.close();
     find('#enterCode').onsubmit=busy(async()=>{
-      const code=find('#resumeCode').value.trim().toUpperCase();
-      if(!/^[A-F0-9]{10}$/.test(code)){
-        error.textContent='Voer de tien tekens van de spelcode in.';error.hidden=false;
+      const code=roomCode(find('#resumeCode').value);
+      if(!code){
+        error.textContent='Vul de 10 cijfers van de spelcode in.';error.hidden=false;
         return;
       }
       dialog.close();await studio.enter(code);

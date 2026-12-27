@@ -1,5 +1,16 @@
 const enc=new TextEncoder();
 export const randomHex=(n=24)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+export function randomRoomCode(){
+  let code='';
+  for(;;){
+    for(const byte of crypto.getRandomValues(new Uint8Array(16))){
+      // Exactly 25 possible byte values per digit. Keep leading zeros.
+      if(byte>=250)continue;
+      code+=byte%10;
+      if(code.length===10)return code;
+    }
+  }
+}
 export async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(value))),x=>x.toString(16).padStart(2,'0')).join('')}
 export function equal(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 async function sign(value,secret){const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const buf=await crypto.subtle.sign('HMAC',key,enc.encode(value));return Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')}

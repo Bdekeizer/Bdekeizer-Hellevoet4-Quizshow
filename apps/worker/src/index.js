@@ -1,7 +1,7 @@
 import {mediaResponse} from './media.js';
 import {LOCAL} from './private-manifest.js';
 import {QuizRoom,studioProgram} from './room.js';
-import {trialPass,trialExpiry,randomHex,hash,equal,hostToken,validHost,displayCookie,displayExpiry,cookie,setCookie,sameOrigin,jsonBody} from './security.js';
+import {trialPass,trialExpiry,randomRoomCode,hash,equal,hostToken,validHost,displayCookie,displayExpiry,cookie,setCookie,sameOrigin,jsonBody} from './security.js';
 import {qrSvg} from '../../../vendor/qr.js';
 import {PHOTOS} from './private-photos.js';
 import {ASSETS} from './ui-assets.js';
@@ -14,7 +14,20 @@ const security={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Ref
 const postOnly=new Set(['join','vote','command','pair','claim']);
 const hostOnly=new Set(['command','results','pair','roster']);
 const screenOnly=new Set(['qr','media-manifest']);
+// Older sessions can still have letters A-F in their links and cookies.
 const roomPattern=/^\/api\/room\/([A-F0-9]{10})\/(join|snapshot|ws|vote|command|results|roster|qr|pair|claim|media-manifest|intro-photos|media\/([a-z0-9-]+\.(?:mp4|webp)))$/;
+
+async function createSession(env,settings){
+  for(let attempt=1;;attempt++){
+    const code=randomRoomCode();
+    const result=await env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{
+      method:'POST',headers:{'x-role':'host'},body:JSON.stringify({...settings,code})
+    });
+    if(result.status!==409||attempt===3)return result;
+    const conflict=await result.json();
+    if(conflict.error!=='ROOM_EXISTS')return json(conflict,409);
+  }
+}
 
 // Inspect key names only. Playback and content checks stay in the actual player.
 const clips=Array.from({length:10},(_,i)=>[i+41+'a.mp4',i+41+'b.mp4']).flat();
@@ -60,12 +73,9 @@ async function testRequest(req,env,path,host,now){
   const limiter=env.ROOM.get(env.ROOM.idFromName('trial-start:'+client));
   const quota=await limiter.fetch('https://internal/limit');
   if(!(await quota.json()).allowed)return json({error:'RATE_LIMIT'},429);
-  const code=randomHex(5).toUpperCase();
-  const result=await env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{
-    method:'POST',headers:{'x-role':'host'},
-    body:JSON.stringify({code,mode:'individual',studio:true,trial:true})
-  });
+  const result=await createSession(env,{mode:'individual',studio:true,trial:true});
   if(!result.ok)return result;
+  const {code}=await result.json();
   const pass=await trialPass('room:'+code,env.HOST_KEY,now+day);
   return json({code},200,{'Set-Cookie':'trial_'+code+'='+pass+'; Path=/api/room/'+code+'/; Max-Age=86400; HttpOnly; Secure; SameSite=Strict'});
 }
@@ -109,7 +119,10 @@ async function roomRequest(req,env,u,match,hostUntil){
     if(req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'UPGRADE_REQUIRED'},426);
     headers.set('Upgrade','websocket');
   }
-  if(name)headers.set('x-media',name);
+  if(name){
+    headers.set('x-media',name);
+    if(req.headers.has('Range'))headers.set('Range',req.headers.get('Range'));
+  }
   const body=post?await req.text():undefined;
   if(body&&body.length>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
   const endpoint=screenOnly.has(action)?'screen-access':action;
@@ -120,6 +133,8 @@ async function roomRequest(req,env,u,match,hostUntil){
   }
   if(action==='media-manifest')return json(LOCAL);
   if(name){
+    if(response.headers.get('Content-Type')==='video/mp4')
+      return req.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
     const data=await env.MEDIA?.get('v2/'+name,'arrayBuffer');
     if(!data)return json({error:'MEDIA_NOT_FOUND'},404);
     return mediaResponse(data,name,req)
@@ -141,7 +156,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.7.0'});
+    if(path==='/api/health')return json({ok:true,version:'0.9.0'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){
@@ -159,8 +174,8 @@ export default {async fetch(req,env){
     if(path==='/api/host/session')return json({authenticated:host});
     if(path==='/api/host/create'&&isPost){
       if(!host)return unauthorized();
-      const b=await jsonBody(req);const code=randomHex(5).toUpperCase();
-      return env.ROOM.get(env.ROOM.idFromName(code)).fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},body:JSON.stringify({code,mode:b.mode,studio:b.studio,practice:b.practice})})
+      const {mode,studio,practice}=await jsonBody(req);
+      return await createSession(env,{mode,studio,practice});
     }
     if(path==='/api/host/preflight'||path==='/api/host/program'){
       if(!host)return unauthorized();

@@ -32,6 +32,7 @@ const roomSync=(()=>{
   let epoch=0,active=false,polling=null,pollTimer,waitTimer,retryTimer,heartbeat,lastMessage=0,lastSync=0;
   const path=endpoint=>'/api/room/'+room+'/'+endpoint+'?role='+(role==='play'?'player':role);
   function stop(){
+    show.cancelPreload();
     ++epoch;active=false;connected=false;polling=null;lastSync=0;
     clearTimeout(waitTimer);clearTimeout(retryTimer);clearTimeout(pollTimer);clearInterval(heartbeat);
     const old=ws;ws=null;old?.close();

@@ -29,13 +29,38 @@ def phase(page, expected, ordinal=None):
         assert page.evaluate("!state.result")
 
 
+def check_film(page, name):
+    """Inspect the first playing frames without moving the pointer."""
+    page.wait_for_function("""name => {
+        const v = document.querySelector('#videoSlot video');
+        return v?.currentSrc.endsWith('/' + name) && v.videoWidth > 0
+            && isFinite(v.duration) && v.currentTime > 0 && !v.paused && !v.error;
+    }""", arg=name)
+    # Playwright considers opacity-zero controls visible, so check the actual CSS.
+    assert page.evaluate("""() => {
+        const slot = document.querySelector('#videoSlot');
+        const bar = slot.querySelector('.film-controls');
+        return !slot.querySelector('video').controls && !!bar?.querySelector('.video-clock')
+            && getComputedStyle(bar).opacity === '0' && getComputedStyle(bar).pointerEvents === 'none';
+    }"""), f"Unexpected controls at the start of {name}"
+    if name == "kamp.mp4":
+        return
+    assert page.evaluate("""() => {
+        const slot = document.querySelector('#introLayer #videoSlot, #videoSlot.clip-focus');
+        if (!slot) return false;
+        const r = slot.getBoundingClientRect();
+        const video = slot.querySelector('video');
+        return Math.abs(r.x) < 1 && Math.abs(r.y) < 1
+            && Math.abs(r.width - innerWidth) <= 1 && Math.abs(r.height - innerHeight) <= 1
+            && slot.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))
+            && (!!video.closest('.clip-frame') || getComputedStyle(video).objectFit === 'contain');
+    }"""), f"Not filling the presentation screen for {name}"
+    assert not page.locator(".question:visible, .answer:visible").count()
+
+
 def play_to_end(page, name):
     """Observe actual playback, then shorten the wait without synthesising ended."""
-    page.wait_for_function("""name => {
-        const v = document.querySelector('video');
-        return v?.currentSrc.endsWith('/' + name) && v.videoWidth > 0
-            && isFinite(v.duration) && v.currentTime > 0 && !v.error;
-    }""", arg=name)
+    check_film(page, name)
     page.evaluate("""() => {
         const v = document.querySelector('video');
         v.muted = true;
@@ -173,14 +198,23 @@ def run():
         for n in range(1, 51):
             if n in (6, 7, 8) or n >= 41:
                 phase(host, "MEDIA", n)
-                if n <= 8:
-                    assert host.evaluate("state.question.options.length === 0")
+                phase(phone, "MEDIA", n)
+                for page in [host, phone]:
+                    assert page.evaluate("""() => !('prompt' in state.question)
+                        && !('fixture' in state.question) && state.question.options.length === 0
+                        && !state.question.media?.after""")
+                assert phone.locator(".pad-wait").is_visible()
+                assert not phone.locator("video, .question, .answer").count()
                 play_to_end(host, f"video{n - 5}.mp4" if n <= 8 else f"{n}a.mp4")
                 fragments += 1
 
             phase(host, "OPEN", n)
             phase(phone, "OPEN", n)
             inspect_projection(host)
+            assert host.locator(".question").is_visible() and host.inner_text(".question").strip()
+            assert not host.locator("#videoSlot.clip-focus").count()
+            assert host.locator(".choice:visible").all_text_contents() == phone.locator(
+                ".answer:enabled .choice").all_text_contents()
             if n == 1:
                 host.keyboard.press("Space")
                 host.wait_for_timeout(450)
@@ -214,6 +248,9 @@ def run():
             if n >= 41:
                 advance()
                 phase(host, "OUTCOME", n)
+                phase(phone, "OUTCOME", n)
+                assert phone.locator(".pad-wait").is_visible()
+                assert not phone.locator("video, .question, .answer").count()
                 assert not host.evaluate("state.outcomePlayed")
                 assert not host.locator("#advance:enabled:visible").count()
                 play_to_end(host, f"{n}b.mp4")
@@ -236,10 +273,7 @@ def run():
                 assert phone.evaluate("state.ownRank === 1")
                 advance()
                 phase(host, "BREAK", n)
-                host.wait_for_function("""() => {
-                    const v = document.querySelector('video');
-                    return v?.currentSrc.endsWith('/kamp.mp4') && v.videoWidth > 0 && v.currentTime > 0;
-                }""")
+                check_film(host, "kamp.mp4")
             advance()
             if n % 10 == 0:
                 print(f"Studio completed {n} questions and {fragments} clips", flush=True)

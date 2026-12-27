@@ -25,7 +25,7 @@ export function createRoom(code,bank,mode,now,{studio=false,practice=false,trial
   if(typeof studio!=='boolean'||typeof practice!=='boolean'||(practice&&!studio)||(studio&&mode!=='individual'))fail('INVALID_MODE',400);
   if(typeof trial!=='boolean'||(trial&&(!studio||practice)))fail('INVALID_MODE',400);
   const s={code,bank,mode,createdAt:now,phase:'LOBBY',index:-1,revision:0,deadline:null,remaining:null,players:[],votes:{},revealed:[],voided:[],commands:{},audit:[]};
-  if(studio)Object.assign(s,{studio,practice,introDone:false,breakStartedAt:null,currentMediaId:null,outcomeId:null,outcomePlayed:false});
+  if(studio)Object.assign(s,{studio,practice,answerPad:true,introDone:false,breakStartedAt:null,currentMediaId:null,outcomeId:null,outcomePlayed:false});
   if(trial){
     // Keep only the five authorised questions, in order, even in persisted state.
     s.bank={version:bank.version,questions:TRIAL_QUESTIONS.map(n=>bank.questions[n-1])};
@@ -215,13 +215,14 @@ export function command(s,c,now){
 /** Build an allowlisted question for this phase, excluding private answer data. */
 function projectQuestion(question,phase,revealed,host){
   if(!question)return null;
-  const observing=!host&&phase==='MEDIA'&&question.media?.before&&!question.media.after;
+  const {id,ordinal,round}=question;
   const media=question.media?{before:question.media.before}:null;
+  // A VAR run-up is a viewing phase too. Send no clues until voting opens.
+  if(!host&&phase==='MEDIA'&&media?.before)return {id,ordinal,round,media,options:[]};
   if(media&&(host||phase==='OUTCOME'||revealed))media.after=question.media.after;
   return {
-    id:question.id,ordinal:question.ordinal,round:question.round,fixture:question.fixture,
-    prompt:observing?'Let goed op de details.':question.prompt,
-    options:observing?[]:question.options.map(({id,label})=>({id,label})),
+    id,ordinal,round,fixture:question.fixture,prompt:question.prompt,
+    options:question.options.map(({id,label})=>({id,label})),
     media
   };
 }
@@ -254,6 +255,12 @@ export function createProjector(s,now){
     count:players.length,voteCount,question:projectQuestion(question,phase,revealed,false),
     ownVote:null,ownScore:null
   };
+  // Keep the full prompt and media on the shared display. Existing rooms
+  // without this flag keep their original protocol until they expire.
+  const padQuestion=s.answerPad&&question?{
+    id:question.id,ordinal:question.ordinal,round:question.round,
+    options:['OPEN','PAUSED','CLOSED','REVEALED'].includes(phase)?base.question.options:[]
+  }:null;
   if(s.trial)Object.assign(base,{trial:true,trialTurn:s.trialTurn,botCount:TRIAL_BOTS.length});
   const controls=s.studio?{
     studio:true,practice:s.practice,introDone:s.introDone,
@@ -284,6 +291,10 @@ export function createProjector(s,now){
     const profile=role==='player'?profiles.get(id):undefined;
     if(profile){
       const {row,vote}=profile;
+      if(s.answerPad){
+        view.answerPad=true;
+        view.question=padQuestion;
+      }
       view.ownName=row.name;
       view.ownVote=vote;
       view.ownScore=row.score;

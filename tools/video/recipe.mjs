@@ -1,7 +1,7 @@
 // The browser uses pixel coordinates after phone rotation. FFmpeg applies that
 // same rotation before filtering. The encoder writes square pixels afterwards.
 const defaults={version:1,start:0,end:null,crop:null,speed:1,brightness:1,
-  contrast:1,saturation:1,height:0,muted:false,denoise:false,sharpen:false};
+  contrast:1,saturation:1,height:0,muted:false,denoise:false,sharpen:false,enhance:null};
 const ratio=text=>{
   const [a,b]=String(text).split(/[/:]/).map(Number);
   return a>0&&b>0&&Number.isFinite(a/b)?a/b:0;
@@ -68,7 +68,13 @@ function colours({brightness,contrast,saturation}){
 export function editPlan(source,recipe){
   fields(recipe,defaults);
   const settings={...defaults,...recipe};
-  const {start,end,speed,crop,muted,height:target}=settings;
+  const {start,end,speed,crop,muted,height:target,enhance}=settings;
+  if(enhance!==null){
+    const choices={ai:true,deblock:true,stabilize:true,color:true,fps60:true};
+    fields(enhance,choices);
+    for(const key of Object.keys(choices))
+      check(typeof enhance[key]==='boolean', 'Controleer de opties voor HD-export.');
+  }
   check(settings.version===1,'Gebruik versie 1 van het recept.');
   for(const key of ['muted','denoise','sharpen'])check(typeof settings[key]==='boolean',key+' moet true of false zijn.');
   for(const key of ['brightness','contrast','saturation','speed']){
@@ -81,7 +87,9 @@ export function editPlan(source,recipe){
   const length=Math.min(end??source.duration,source.duration)-start;
   check(length>=0.1-1e-6,'Kies een fragment van minstens 0,1 seconde.');
   const duration=length/speed;
-  const fps=Math.min(120,(source.fps||25)*speed);
+  const inputFps=Math.min(120,(source.fps||25)*speed);
+  const ntsc=[15000/1001,24000/1001,30000/1001,60000/1001].some(v=>Math.abs(v-inputFps)<.001);
+  const fps=enhance?.fps60 ? (ntsc ? 60000/1001 : 60) : inputFps;
   const filters=[];
   if(crop!==null){
     fields(crop,{x:0,y:0,width:0,height:0});
@@ -96,12 +104,21 @@ export function editPlan(source,recipe){
   const width=even(height*input.width*source.sar/input.height);
   check(width<=8192&&height<=8192&&width*height<=33554432,'Uitvoer te groot. Kies een lagere hoogte.');
   if(speed!==1)filters.push('settb=AVTB','setpts=PTS/'+speed);
+  if(enhance?.deblock)filters.push('deblock=filter=weak:block=8:alpha=.065:beta=.035:gamma=.035:delta=.035');
   if(settings.denoise)filters.push('hqdn3d=1.5:1.5:3:3');
-  filters.push(...colours(settings),'scale='+width+':'+height+':flags=lanczos','setsar=1','format=yuv420p');
+  filters.push(...colours(settings));
+  const prepare=[...filters,'fps='+inputFps.toFixed(8)+':start_time=0:round=near'].join(',');
+  filters.push('scale='+width+':'+height+':flags=lanczos','setsar=1','format=yuv420p');
   if(settings.sharpen)filters.push('unsharp=5:5:0.45:5:5:0');
   // Keep the relative start of the audio, including any silence at the cut.
   const seconds=duration.toFixed(6);
   const audio=muted||source.audio===null?null:
     ['aresample=48000:async=1:first_pts=0','atempo='+speed,'apad=whole_dur='+seconds,'atrim=duration='+seconds].join(',');
+  if(enhance){
+    check(input.width*input.height<=33554432&&input.width<=8192&&input.height<=8192,
+      'Maak eerst een kleinere uitsnede voor HD-export.');
+    return {start,length,duration,width,height,fps,inputFps,inputWidth:input.width,inputHeight:input.height,
+      prepare,enhance,sharpen:settings.sharpen,audio};
+  }
   return {start,length,duration,width,height,fps,video:filters.join(','),audio};
 }

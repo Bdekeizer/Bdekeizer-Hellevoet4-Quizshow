@@ -60,8 +60,6 @@
 .shortcuts{margin:14px 0 0;color:var(--muted);font-size:.86rem;line-height:1.8}
 #studioDialog :is(button,.stage-link):hover,#studioBar #more:hover{background:#274669}
 .studio-live #toast{z-index:15;bottom:calc(var(--bar) + 15px)}
-.studio-live #introLayer{bottom:var(--bar)}
-.studio-live #introLayer .video{max-height:min(73svh,calc(100svh - var(--bar) - 62px))}
 .on-tv .display .video-actions,.on-tv .display .video{pointer-events:none}
 @media(min-width:851px){
   .studio-live .display .question{margin-block:1svh 1.8svh;font-size:clamp(19px,min(2.28vw,3.8svh),55px)}

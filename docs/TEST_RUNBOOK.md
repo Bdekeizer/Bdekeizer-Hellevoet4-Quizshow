@@ -42,6 +42,12 @@
 3. Gebruik een nieuwe sessie voor de avond. Kies Start quizavond, toon de QR-code en laat de aanwezigen aansluiten. Eén quizmaster bedient spatie, een tweede leest voor en de derde controleert het aantal stemmen en de stand. Start de intro en daarna vraag 1. De laatste stem of de deadline sluit de vraag. Spatie onthult. VAR vraagt een extra druk voor de afloop. Exporteer na vraag 10, 30, 40 en 50. Vraag 30 gaat via de tussenstand naar de pauze.
 4. Oefen het noodpakket zonder internet. Controleer dat de presentatie de juiste vraag opent met het nummer en Enter. Print één blanco antwoordblad per speler.
 
+### Eén groot scherm en twee telefoons
+
+Open Studio en kies **Start quizavond**. Controleer het webadres en tien cijfers op de tv. Laat één telefoon de QR-code scannen en de andere de code handmatig invoeren. Gebruik twee verschillende namen. Controleer op de presentatie twee deelnemers en start de intro en vraag 1. Dezelfde gekleurde antwoordknoppen moeten op beide telefoons staan, met letters en tekst. Controleer dat de vraag en de film uitsluitend op het grote scherm staan. Stem op telefoon 1, scan opnieuw in dezelfde browser en controleer de bevestiging. Stem op telefoon 2 en controleer dat de vraag sluit. Onthul pas daarna het antwoord en controleer de individuele punten. Herhaal met een kijkvraag en VAR.
+
+Voer lokaal met de demo of een besloten proefversie ook `python3 tests/one_screen_browser.py` uit. Deze controle gebruikt de QR-bestemming en het invoerveld. Test de daadwerkelijke scan ook op locatie.
+
 ## 5. Noodprocedure
 1. Bij enkele disconnects: laat spelers reconnecten met dezelfde nickname/sessie, geen nieuwe participant. Pauzeer timer.
 2. Bij host refresh: herlogin indien nodig, laad roomsnapshot, controleer actieve vraag en counts.
@@ -75,3 +81,19 @@ Kopieer via Programma een testlink en open die in een ander browserprofiel. Cont
 3. Start na `npm run build` de lokale server met `HOST_KEY=local-test-only npm run dev`. Gebruik Python met Playwright, Pillow en Chromium met H.264. Draai `python tests/editor_browser.py` en `python tests/framing_browser.py`. Stel eventueel `CHROMIUM_PATH` in. De editorproef blokkeert netwerkverkeer na het openen van de editor, vergelijkt de uitsnede en controleert exportduur en geluid. De spelerproef gebruikt gekleurde markers in synthetische opnamen.
 4. Open een nieuwe oefensessie, kies vraag 6 en gebruik **Vergroot**, Escape en R. Controleer de overgang naar stemmen na het laatste frame. Herhaal voor 7 en 8. Controleer dat beide beelden bij 8 zichtbaar zijn en de VAR-aanloop en afloop nog apart spelen. Herhaal de afspeelcontrole vanuit een nieuw offline pakket.
 5. Speel vóór vertrek op de echte tv en in Safari op de telefoon. Vergelijk bij een eigen export beeld, geluid en timing. Controleer dat een fout of annulering de bron intact laat.
+
+## HD-proef 0.8.0
+
+De aanvullende proef `npm run test:hd:browser` vereist dezelfde HD-installatie, Python Playwright en Chromium met H.264 en AAC (eventueel via `CHROMIUM_PATH`). De proef start zelf een lokale Videostudio en maakt twee tijdelijke testkaarten met geluid. Bij 16:9 mag alleen de toegevoegde zwarte rand verdwijnen. Bij 4:3 moet het volledige beeld behouden blijven. Controleer in beide gevallen alle 60 beelden op de vier gekleurde hoekpunten, het centrale vierkant en de scèneovergang. De test controleert ook het rapport, de MP4-download, het afspelen tot het einde en de ongewijzigde bron.
+
+1. Gebruik de [installatie voor de laptop](../tools/video/README.md). Voer `npm run test:video` en `npm run test:hd` uit. Test ook `python3 tests/editor_browser.py` en `python3 tests/framing_browser.py` met de lokale server. Houd testbeelden buiten de repository.
+2. Start de lokale Videostudio. Sleep er een korte, vertrouwde MP4 in. Test Premium met alle vijf opties, annuleren, opnieuw beginnen, de MP4 downloaden en terugkijken. Controleer het rapport. Open ook een recept uit de gehoste editor. Een andere lokale server of een tab zonder sleutel mag de export niet starten.
+3. Monteer de neutrale proef van vraag 6 uitsluitend in een aparte, besloten lokale spelkopie. Controleer beide versies met `npm run test:frames`. De oorspronkelijke beeldstrook en de vervangende 1080p-versie hebben verschillende controles. Gebruik na mediamutaties in die kopie `node scripts/check-media.mjs`, bouw de privékopie en test ook de reserve.
+4. Bekijk bij 390 × 844, 1366 × 768 en 1920 × 1080 het volledige fragment en de overgang naar de opties. Controleer pauze, herhalen, vergroten, Escape en uitval. Let op de vorm van het montuur en ongewenste schaduwen bij snelle beweging. De volgende VAR-aanloop mag worden voorbereid, de afloop blijft apart afgeschermd.
+5. Vraag de organisator de kopie op de echte tv te beoordelen. Laat de productieversie, de vragenbank en de uitgegeven reserve ongemoeid tot een apart publicatiebesluit.
+
+## 0.9.0 Video vóór de vraag
+
+Controleer op laptop en aanraakscherm dat de eerste seconde vrij blijft van knoppen en tijd, ook als de muis op de film stilstaat. Beweeg over de film, laat de muis rusten, verlaat de speler en probeer Tab, aanraken, pauze, hervatten, Escape en opnieuw afspelen. Controleer intro, kijkvragen, VAR-aanloop en afloop, een mislukte start en herstel via de lokale reserve. Controleer dat de telefoon wacht tot het filmfragment afgelopen is. Pas daarna mogen de vraag, antwoordopties en stemtijd verschijnen.
+
+Voer lokaal `python3 tests/one_screen_browser.py`, `python3 tests/studio_browser.py`, `python3 tests/framing_browser.py` en `python3 tests/studio_recovery.py` uit zoals in de README. Met `python3 tests/offline_video_browser.py` wordt een tijdelijk pakket met testbeelden aangemaakt. Controleer na publicatie in een eigen testavond ook vraag 6 en beide VAR-paren met een telefoon.

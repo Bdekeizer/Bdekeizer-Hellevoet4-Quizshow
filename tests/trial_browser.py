@@ -99,8 +99,9 @@ def play_question(page, phone, n, score, replay=False):
     if n in (6, 41, 50):
         phase(page, "MEDIA", n)
         phase(phone, "MEDIA", n)
-        if n == 6:
-            assert phone.evaluate("state.question.options.length === 0")
+        assert phone.evaluate("state.answerPad && state.question.options.length === 0")
+        assert phone.locator(".pad-wait").is_visible()
+        assert not phone.locator("video, .answer").count()
         # A jump may show the same clip twice. Wait for this playback's end.
         page.evaluate("window.finishedVideos = []")
         play_to_end(page, "video1.mp4" if n == 6 else f"{n}a.mp4")
@@ -138,6 +139,8 @@ def play_question(page, phone, n, score, replay=False):
         advance(page)
         phase(page, "OUTCOME", n)
         phase(phone, "OUTCOME", n)
+        assert phone.locator(".pad-wait").is_visible()
+        assert not phone.locator("video, .answer").count()
         assert not page.locator("#advance:enabled").count()
         play_to_end(page, f"{n}b.mp4")
         page.wait_for_function("() => state.outcomePlayed && !state.result")
@@ -160,6 +163,8 @@ def run():
         phone_ctx = browser.new_context(is_mobile=True, has_touch=True, viewport={"width": 360, "height": 640})
         page, phone = laptop.new_page(), phone_ctx.new_page()
         errors = []
+        phone.on("request", lambda r: errors.append("Unexpected player video request")
+                 if urlsplit(r.url).path.endswith(".mp4") else None)
 
         def observe(request):
             path = urlsplit(request.url).path

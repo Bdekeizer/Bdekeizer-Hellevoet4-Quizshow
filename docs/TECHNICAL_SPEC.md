@@ -131,6 +131,13 @@ Herstel op verzoek het donkere stadionthema van 0.3.0 voor alle schermen. Behoud
 ## 0.5.0 Studio
 Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de display-projectie en host-geautoriseerde acties. De normale route door de avond bestaat uit intro, start, 50 vragen, tussenstand en pauze na vraag 30 en eindstand. De presentatie onthult alleen op verzoek. Studio sluit na de laatste stem of de deadline. De presentatie opent de stemmen na de aanloop en staat VAR-onthulling pas na de afloop toe. Oefenen gebruikt een afgeschermde, aparte sessie met vrije vraagkeuze. Bestaande kamers en aparte regie blijven bruikbaar. Zie het goedgekeurde implementatieplan van 26 december 2026.
 
+## Quizavond met één presentatiescherm
+
+- De quizmaster start Studio in één venster. Op het gedeelde scherm staan de QR-code, het webadres en de spelcode. Elke nieuwe spelcode bestaat uit precies tien cijfers, inclusief eventuele voorloopnullen. De code is een verwijzing naar het spel. Alleen een geldige quizmastersessie geeft toegang tot de bediening.
+- Een scan en handmatige invoer openen dezelfde inschrijving. Iedere speler voert één naam in. Nieuwe inschrijvingen sluiten bij vraag 1. De originele spelerscookie herstelt deelname, stem en punten in dezelfde browser.
+- In nieuwe Studio-spellen en testavonden toont het grote scherm de vraag, beelden, antwoordopties en het aantal stemmen. De telefoon krijgt het vraagnummer, de ronde, de timer en de antwoordknoppen met dezelfde letters en teksten. De vraagtekst, videobestanden en bediening blijven op het presentatiescherm. De lobby behoudt de teamfoto’s.
+- Tijdens een fragment wacht de telefoon op het einde. Alleen tijdens OPEN kan iedere speler eenmaal antwoorden. Na ontvangst van de stem verschijnt een bevestiging. De laatste stem of de deadline sluit de vraag. Pas na onthulling verschijnen het goede antwoord en de persoonlijke punten. De aparte regie en eerder aangemaakte spellen behouden hun oude weergave.
+
 ## 0.6.0 Testavond zonder wachtwoord
 
 Een privékoppeling opent /test zonder quizmasterlogin. De uitnodiging geeft alleen toegang tot het maken van een nieuwe testavond, met eigen presentatierechten per kamer. De echte Studio, de vijftig vragen buiten het testprogramma en de bestaande sessies blijven afgeschermd. Een test heeft een eigen QR-code, fictieve deelnemers, echte mobiele stemmen, intro, vraag 1, 6, 30, tussenstand, pauze, VAR 41 en 50 en eindstand. De presentator kan naar elk van de vijf vragen springen en testpunten worden bij teruggaan vanaf die vraag opnieuw opgebouwd. Apparaatopslag voor de test blijft apart van echte spelcodes. Het einde mag nooit naar een inlogformulier leiden.
@@ -138,3 +145,14 @@ Een privékoppeling opent /test zonder quizmasterlogin. De uitnodiging geeft all
 ## 0.7.0 Videostudio
 
 Maak een herbruikbare, lokale videobewerker in de repo met een visuele editor voor quizmasters en een FFmpeg-export voor eigen bestanden. Laat het bronmateriaal intact. De belangrijkste reparatie geldt de weergave van de drie kijkvragen. Meet per opname welke delen van het videokader ongebruikt zijn, sla de veilige uitsnede los op en pas die zonder vervorming toe in de bestaande speler. Volledig actieve beelden krijgen hun oorspronkelijke verhouding. Houd de juiste vraag verborgen tot het einde en behoud de koppeling met de echte eindgebeurtenis van de video. Controleer mobiel, laptop en tv, herhalen, offline en VAR. Geen publicatie van privébeelden in Git.
+
+## 0.8.0 Videostudio en presentatie, alleen proefversie
+
+- Bied Standaard (720p), Premium (1080p) en Ultra (2160p) aan met een lokaal verwerkbaar recept. Bewaar eenvoudige browserexport en bestaande recepten. Geavanceerde opties werken lokaal via de exportdienst op de eigen laptop of het bijbehorende commando, zonder externe AI of verzending naar de quizserver.
+- Splits op harde scèneovergangen. Vergelijk reconstructies lokaal op verkleinde proefbeelden, bescherm fijne lijnen en pas lichte kleurcorrectie, compressieherstel, ruisreductie en begrensde stabilisatie toe. Optioneel maximaal 60 fps met bewegingscompensatie zonder vermenging over scènegrenzen. Rapporteer wat werkelijk is toegepast, toets afmetingen, duur, geluid, decodeerbaarheid, clipping en zwarte randen. Behoud originele bestanden.
+- Geef de actieve film voorrang op het presentatiescherm met circa 78 procent schermhoogte op 16:9. Houd pauze, herstel en herhalen bereikbaar. Herstel de normale interface bij stoppen, antwoorden of fouten. Laad waar toegestaan alleen het eerstvolgende kijkfragment vooraf voor de presentator. Geef geen toekomstige VAR-afloop, vraag of oplossing vrij.
+- Proef op vraag 6 met een eerder gemaakte neutrale beeldselectie, alleen buiten Git. Geen wijzigingen in de livequiz of de reservebestanden. Controleer het resultaat lokaal bij 1080p voordat over publicatie wordt besloten.
+
+## Presentatie 0.9.0
+
+De intro, kijkvragen en VAR beginnen direct in een schermvullend vlak met behoud van beeldverhouding. Er verschijnt geen standaard browserbediening of tijdsaanduiding bij het laden of starten, ook bij een stilstaande muis boven een nieuwe video. Beweging boven de speler, aanraking of toetsenbordfocus ontsluit de bediening. Bij vertrek of inactiviteit verdwijnt deze weer. Een geblokkeerde start of fout moet herkenbaar en oplosbaar blijven. Pas na het laatste videoframe van een aanloop opent Studio de vraag en begint de antwoordtijd. De VAR-afloop blijft tussen sluiten en handmatig onthullen. De pauze en eindstand houden hun eigen schermindeling.

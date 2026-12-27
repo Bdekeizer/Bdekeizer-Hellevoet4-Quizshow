@@ -67,9 +67,10 @@ async function generate(target) {
       await put(name, data);
     }
     await put('Antwoordblad.html', sheet(questions));
-    const framingSource = await readFile(join(root, 'apps/web/src/framing.js'), 'utf8');
-    const framingStyle = await readFile(join(root, 'apps/web/src/framing.css'), 'utf8');
-    await put('index.html', presentation(questions, framingSource, framingStyle));
+    const source = file => readFile(join(root, 'apps/web/src', file), 'utf8');
+    const script = await source('framing.js') + '\n' + await source('video-controls.js');
+    const style = await source('framing.css') + '\n' + await source('video-controls.css');
+    await put('index.html', presentation(questions, script, style));
   } catch (error) {
     await rm(target, { recursive: true, force: true });
     throw error;
@@ -106,7 +107,7 @@ footer{padding-top:5mm;font-weight:bold}
 <p>Tel alleen vragen mee die je op papier speelde en die nog niet in je beginstand zitten.</p></html>`;
 }
 
-function presentation(questions, framingSource, framingStyle) {
+function presentation(questions, script, style) {
   const payload = JSON.stringify(questions).replaceAll('<', '\\u003c');
   return `<!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -155,8 +156,18 @@ input{width:4em;text-align:center;padding-inline:.1em}
 #action{margin-left:auto;background:#ed3744;border:1px solid #ff8791;min-width:13.9em;font-weight:850;font-size:1.04em}
 #action:disabled{background:#132a48;border-color:var(--line);color:#ccddf0;cursor:default}
 #hint{color:#c3d6ec;font-size:.95em}
-${framingStyle}
-.film .clip-frame{align-self:center;--clip-cap:63vh;max-height:100%}
+${style}
+.film-screen{position:relative;min-height:0;min-width:0;overflow:hidden;background:#030711}
+.film-screen>.clip-frame,.film-screen>video{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+.film-controls{
+  position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;
+  flex-wrap:wrap;gap:.6em;padding:1.75em .6em max(.7em,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,#030711ec);font-weight:750
+}
+#stage.film-focus{width:100vw;height:100dvh;padding:0;display:block;background:#030711;font-size:clamp(14px,2vh,20px)}
+#stage.film-focus::before,.film-focus :is(header,#progress,section,footer){display:none}
+.film-focus main.film,.film-focus .film-screen{display:block;width:100%;height:100%}
+.film-focus :is(video,.clip-frame){border-radius:0}
 </style></head>
 <body><div id="stage"><div id="progress"></div>
 <header><span id="mark">H4</span> Hellevoet 4 <span id="caption"></span><span id="count"></span></header>
@@ -166,8 +177,8 @@ ${framingStyle}
 <button id="full" title="Volledig scherm (F)">Volledig scherm</button>
 <button id="replay" hidden>Herhaal (R)</button><span id="hint">Spatie om verder te gaan</span>
 <button id="action"></button></footer></div>
-<script>${framingSource}
-(${present.toString()})(${payload})</script></body></html>`;
+<script>${script}
+;(${present.toString()})(${payload})</script></body></html>`;
 }
 
 // Serialized into the offline HTML. No fetching, storage or shared device state.
@@ -180,7 +191,11 @@ function present(questions) {
     if (cls) el.className = cls;
     return el;
   };
-  let index = 0, phase, continuation, shot;
+  let index = 0, phase, continuation, shot, queued, controls;
+  function focus(active) {
+    $('stage').classList.toggle('film-focus',active);
+    if ($('exitFilm')) $('exitFilm').textContent = active ? 'Terug' : 'Vergroot';
+  }
   const photo = (n, fit = false) => {
     const img = make('img', '', fit ? 'fit' : '');
     img.alt = '';
@@ -193,6 +208,9 @@ function present(questions) {
     continuation = fn;
   }
   function frame(name, layout, caption) {
+    focus(false);
+    controls?.dispose();
+    controls = null;
     shot?.dispose();
     shot = null;
     scene.querySelector('video')?.pause();
@@ -237,43 +255,74 @@ function present(questions) {
     const intro = name === 'intro', rest = name === 'break', outcome = name === 'after';
     const title = intro ? 'De aftrap' : rest ? 'Rust' : outcome ? 'VAR · Afloop' : q.after ? 'VAR · Aanloop' : 'Kijkvraag';
     const info = frame(name, 'film', title);
-    const video = make('video');
+    const file = intro ? 'intro.mp4' : rest ? 'kamp.mp4' : q[name];
+    const prepared = queued?.getAttribute('src') === file && !queued.error;
+    const video = prepared ? queued : make('video');
+    if (queued && !prepared) { queued.removeAttribute('src'); queued.load(); }
+    queued = null;
     shot = framing.create(q?.[name], video);
     if (shot) video.className = 'video';
-    scene.prepend(shot?.frame || video);
+    const stage = make('div', '', 'film-screen'), bar = make('div');
+    stage.tabIndex = -1;
+    stage.setAttribute('role', 'group');
+    stage.setAttribute('aria-label', title);
+    const playButton = make('button'), replayButton = make('button', 'Opnieuw'), toggle = make('button');
+    playButton.id = 'pauseFilm';
+    toggle.id = 'exitFilm';
+    toggle.onclick = () => focus(!$('stage').classList.contains('film-focus'));
+    bar.append(playButton, replayButton, toggle);
+    stage.append(shot?.frame || video, bar);
+    scene.prepend(stage);
+    controls = videoControls.attach({video, stage, bar, playButton, replayButton, play, replay});
     video.playsInline = true;
     video.muted = !intro;
     video.loop = rest;
-    video.controls = true;
     const prompt = intro ? 'Hellevoet 4' : rest ? 'Even pauze' : q.fixture || 'Kijk goed mee';
     info.append(make('small', title), make('h2', prompt), make('p',
       rest ? 'Tel de punten tot en met vraag 30. Straks verder met voetbalkennis.' :
       intro ? 'Houd je antwoordblad klaar.' : outcome ? 'Pennen neer. Wat gebeurde er daarna?' :
       q.after ? 'Wat gebeurt er na dit moment?' : 'Let op de details. De vraag volgt na het fragment.'));
-    $('replay').hidden = rest;
     const active = () => scene.contains(video);
-    if (rest) action('Naar vraag 31', () => start(30));
-    else {
+    if (rest) {
+      action('Naar vraag 31', () => start(30));
+      const resume = make('button', next.textContent);
+      resume.onclick = continuation;
+      bar.append(resume);
+    } else {
       action('Fragment speelt…');
       video.onended = () => {
         if (!active()) return;
+        focus(false);
+        $('replay').hidden = false;
         if (intro) action('Naar vraag 1', () => start(0));
         else if (outcome) action('Toon antwoord', () => question(true));
         else question();
       };
-      video.onplay = () => { if (active()) action('Fragment speelt…'); };
+      video.onplay = () => {
+        if (!active()) return;
+        $('replay').hidden = true;
+        action('Fragment speelt…');
+      };
       video.onpause = () => {
-        if (active() && !video.ended && !video.error) action('Speel verder', play);
+        if (!active() || video.ended || video.error) return;
+        action('Speel verder', play);
       };
     }
     function play() {
-      video.play().catch(() => {
-        if (active() && !rest && !video.error && !video.ended) action('Speel fragment', play);
+      if (video.error) return replay();
+      focus(true);
+      video.play().catch(error => {
+        if (!active() || error.name === 'AbortError' || video.error || video.ended) return;
+        focus(false);
+        controls.required(true);
+        if (!rest) action('Speel fragment', play);
       });
     }
     video.onerror = () => {
-      if (!active() || rest) return;
+      if (!active()) return;
+      focus(false);
       info.append(make('p', 'Video niet beschikbaar. Probeer opnieuw met R.'));
+      if (rest) return;
       if (intro) action('Sla intro over', () => start(0));
       else {
         const skip = make('button', 'Vraag laten vervallen');
@@ -282,12 +331,18 @@ function present(questions) {
         action('Opnieuw proberen', () => movie(name));
       }
     };
-    video.src = intro ? 'intro.mp4' : rest ? 'kamp.mp4' : q[name];
+    if (!prepared) video.src = file;
     play();
+    stage.focus({ preventScroll: true });
   }
   function question(reveal = false) {
     const q = questions[index];
     const info = frame(reveal ? 'reveal' : 'ask', '', 'Ronde ' + q.round + ' · ' + q.title);
+    const upcoming = questions[index + 1]?.before;
+    if (reveal && /^(?:video[123]|4[1-9]a|50a)[.]mp4$/.test(upcoming)) {
+      queued = make('video');
+      queued.muted = true; queued.playsInline = true; queued.preload = 'auto'; queued.src = upcoming;
+    }
     const options = make('div');
     options.id = 'options';
     for (const o of q.options) {
@@ -323,7 +378,7 @@ function present(questions) {
     action('Terug naar de start', welcome);
   }
   function replay() {
-    if (!$('replay').hidden) movie(phase === 'ask' ? 'before' : phase);
+    if (controls || !$('replay').hidden) movie(phase === 'ask' ? 'before' : phase);
   }
   $('jump').onsubmit = event => {
     event.preventDefault();
@@ -341,7 +396,12 @@ function present(questions) {
   next.onclick = () => continuation?.();
   document.addEventListener('keydown', e => {
     if (e.target === number || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key === ' ' || e.key === 'ArrowRight') {
+    if (e.key === 'Escape') focus(false);
+    else if (!e.repeat && e.key.toLowerCase() === 'p' && controls) {
+      if (e.target.closest('.film-controls')) e.target.blur();
+      $('pauseFilm').click();
+    } else if (e.key === ' ' && e.target.closest('.film-controls')) return;
+    else if (e.key === ' ' || e.key === 'ArrowRight') {
       e.preventDefault();
       if (!e.repeat) continuation?.();
     } else if (!e.repeat && e.key.toLowerCase() === 'r') replay();

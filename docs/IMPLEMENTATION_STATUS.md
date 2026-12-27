@@ -1,4 +1,16 @@
-# Implementatiestatus • 26 december 2026
+# Implementatiestatus • 27 december 2026
+
+## Release 0.9.0
+
+- De presentatie en nieuw gemaakte offlinepakketten delen dezelfde videobediening. De browser start zonder tijd of knoppen. De vraag en antwoordopties blijven ook bij de tien VAR-aanlopen achter op de server tot het stemmen opent. De bestaande regie behoudt de oplossingen. De originele filmpjes, antwoorden en foto’s zijn ongewijzigd.
+- De 44 unittests, 11 integratietests op zowel de demo als de privébuild, 10 videotests en 12 HD-tests slaagden. De 25 lokale controlesommen zijn gelijk gebleven. Beide sets kijkvragen doorliepen de controle van 1.424 frames. De HD-proef in Chromium gebruikte alleen testkaarten.
+- In Chromium slaagden de volledige Studio-avond met 50 stemmen en 23 fragmenten, de aparte testavond, twee telefoons via QR en spelcode, herstel, de aparte regie, voortgang na verbindingsverlies en de mobiele proef met drie formaten. De offlineproef en tests voor de bediening gebruiken synthetisch materiaal. De fysieke tv, telefoons en wifi op locatie blijven een aparte praktijkcontrole.
+
+## Proef met één groot scherm en individuele telefoons
+
+- In Studio en de testavond krijgt elk nieuw spel een code van tien cijfers. Vanaf de QR-link en de handmatige invoer komen deelnemers bij dezelfde naamkeuze. Na de start verschijnt de vraag met de beelden op het grote scherm. De telefoon toont de antwoordopties, ontvangstbevestiging en eigen punten.
+- Met synthetische testgegevens slaagden 42 unittests en 10 integratietests, waaronder twee simulaties met 30 spelers en 50 vragen. In Chromium speelden twee onafhankelijke telefoonprofielen mee op één presentatiescherm. Opnieuw openen van de spelerslink behield de stem. De QR-code werd uit de gerenderde lobby gedecodeerd op 1280 × 720, 1366 × 768 en 1920 × 1080.
+- De volledige Studio-proef doorliep 114 acties, 50 stemmen en 23 vraagfragmenten. In de korte testavond vroeg de telefoon geen MP4 aan, ook bij VAR en de pauze. De aparte regie, mobiele proef op drie formaten, verbindingsherstel en lokale reserve slaagden eveneens. Getest in lokale browsers met testbeelden. De fysieke tv, telefoons en wifi op locatie moeten nog samen worden getest. Geen productiepublicatie.
 
 ## Release 0.7.0
 
@@ -67,3 +79,12 @@ De 50 vragen staan in vier rondes van 10, 20, 10 en 10. De drie kijkvragen zijn 
 
 ## Resterende aandachtspunten
 De wifi ter plaatse, de beamer, het geluid en fysieke iOS- en Android-toestellen zijn nog niet getest. De lokale reserve bevat de video's voor het tv-scherm. De interactieve quiz heeft internet nodig. Een browser kan voor geluid een tik op de videospeler eisen. De sessie is na 24 uur niet meer toegankelijk. Automatische verwijdering van de onderliggende sessiedata is nog niet ingericht. De runtime is JavaScript met een afzonderlijk getest TypeScript-referentiemodel.
+
+## Videostudio 0.8.0 – lokale proef, 26 december 2026
+
+- De lokale Chromium-proef `npm run test:hd:browser` doorliep met alle vijf opties de echte export, rapportage, download en weergave tot het einde. De twee synthetische testkaarten leverden 1920 × 1080 en 1440 × 1080 op. Alle 120 beelden behielden de vier hoekmarkeringen en het centrale vierkant binnen één bronpixel tolerantie. De scèneovergang viel halverwege, de testtoon bleef hoorbaar in de meting en de bronbestanden bleven identiek. Aparte controles met expres bijgesneden, vervormde en stille testkaarten werden terecht afgekeurd. Dit test de verwerking van deze kaarten. De proef beoordeelt geen echte quizbeelden of fysieke apparatuur.
+- De editor kan instellingen uitwisselen met dezelfde editor op de lokale laptop. Daar werken scèneherkenning, AI-modelkeuze, compressiecorrectie, lichte stabilisatie en kleurcorrectie, tussenbeelden en een rapport. Er gaat geen film naar een externe AI-dienst. Vooraf installeren van Python-pakketten en lokale modellen is nodig. De modelkeuze vergelijkt FSRCNN 2×, 3× en 4×. Real-ESRGAN is beoordeeld op installatievereisten en niet uitgevoerd.
+- Technisch gecontroleerd met 41 domein- en unittests, 9 integratieproeven, 10 proeven voor de bestaande export en de laptopserver en 12 HD-proeven voor modellen, beweging en export. De synthetische proeven controleren 720p, 1080p en 2160p, audio, knippen, annuleren en een kleurwisseling zonder mengbeeld.
+- De besloten 1080p-proef voor vraag 6 gebruikt zes neutrale uitsneden. De export behield 8,742 seconden, 524 beelden op 60000/1001 fps, zonder geluid. Beide bestanden in de aparte lokale spelkopie zijn gecontroleerd, naast de bestaande online- en reservebestanden. Het programma vond geen zwarte beelden of donkere beeldranden. Dit bewijst geen herstel van ontbrekende details.
+- Lokale Chromium-proef met de nieuwe montage op 390 × 844, 1366 × 768 en 1920 × 1080. Pauze, herhaling en doorlopen tot aan de antwoorden werkten op alle drie. De volledige Studio-proef doorliep 114 acties, 50 stemmen en 23 vraagfragmenten. De overige video's waren synthetisch. Verder slaagden de mobiele proef met drie formaten, testavond, herstel, lokaal vooruitladen, tv-koppeling, editor en de afgeschermde integratietests.
+- Geen wijziging van de online dienst of het gepubliceerde noodpakket. De fysieke tv, Safari op een iPhone en de netwerkcapaciteit op locatie blijven te controleren.

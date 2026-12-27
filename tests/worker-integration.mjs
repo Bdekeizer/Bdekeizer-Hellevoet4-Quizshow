@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker,{QuizRoom} from '../apps/worker/src/index.js';
+import {hostToken} from '../apps/worker/src/security.js';
 import {createRoom} from '../packages/game/engine.js';
 import {demoBank} from '../scripts/demo-bank.mjs';
 import {localEnv} from '../scripts/local-env.mjs';
@@ -17,6 +18,7 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  assert.equal((await req('/api/login',{password:'synthetic-test-secret-not-production'},'',{Origin:'https://evil.example'})).status,403);
  const login=await req('/api/login',{password:'synthetic-test-secret-not-production'});assert.equal(login.status,200);assert.ok(login.cookie);
  const create=await req('/api/host/create',{mode:'individual'},login.cookie);assert.equal(create.status,200);const code=create.data.code,base='/api/room/'+code;
+ assert.match(code,/^[0-9]{10}$/);
  assert.equal((await req('/api/room/0000000000/intro-photos')).status,404);
  const photoAccess=await req(base+'/intro-photos');assert.equal(photoAccess.status,200);assert.ok(Array.isArray(photoAccess.data.photos));
  const players=[];for(let i=0;i<30;i++){const j=await req(base+'/join',{name:'Testspeler '+i});assert.equal(j.status,200);players.push(j.cookie)}
@@ -36,6 +38,43 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  const again=await req(base+'/snapshot',undefined,players[0]);assert.equal(again.data.ownScore,100);assert.equal(again.data.ownVote,correct);assert.equal(again.data.result.correct,correct);
  assert.equal((await req(base+'/results',undefined,players[0])).status,403);
  const csv=await req(base+'/results',undefined,login.cookie);assert.equal(csv.status,200);assert.match(csv.data,/Testspeler 0/);
+});
+
+test('Ten digits preserve leading zeros, retry collisions and scope trial access to the new room',async t=>{
+ const auth='host='+await hostToken(env.HOST_KEY,Date.now());
+ const create=()=>req('/api/host/create',{mode:'individual',studio:true},auth);
+ // First code, same code on the first trial attempt, then a different code.
+ let draws=0;
+ t.mock.method(crypto,'getRandomValues',bytes=>{
+   draws++;
+   bytes.set([0,250,1,2,3,4,5,6,7,8,draws===3?8:249].slice(0,bytes.length));
+   return bytes;
+ });
+ const live=await create();
+ assert.equal(live.data.code,'0123456789');
+ const trial=await req('/api/test/start',{},auth);
+ assert.equal(trial.data.code,'0123456788');
+ assert.equal(draws,3);
+ const display=code=>req('/api/room/'+code+'/snapshot?role=display',undefined,trial.cookie);
+ assert.equal((await display(live.data.code)).status,403);
+ assert.equal((await display(trial.data.code)).data.trial,true);
+ const full=await create();
+ assert.equal(full.status,409);
+ assert.equal(full.data.error,'ROOM_EXISTS');
+ assert.equal(draws,6);
+});
+
+test('Existing ten-character room links still allow joining and reconnecting',async()=>{
+ const code='0ABCDEF123',base='/api/room/'+code;
+ const room=env.ROOM.get(env.ROOM.idFromName(code));
+ const seeded=await room.fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},
+   body:JSON.stringify({code,mode:'individual',studio:true})});
+ assert.equal(seeded.status,200);
+ assert.equal((await req('/join/'+code)).status,200);
+ const player=await req(base+'/join',{name:'Proef'});
+ assert.equal(player.status,200);
+ assert.equal((await req(base+'/snapshot?role=player',undefined,player.cookie)).data.ownName,'Proef');
+ assert.equal((await req(base+'/snapshot?role=host',undefined,player.cookie)).status,403);
 });
 
 test('private album and stream authorize before bytes, range and host-only intro',async()=>{
@@ -189,6 +228,7 @@ test('Studio preflight checks KV inventory without downloading media; rehearsal 
  assert.equal((await create({practice:true})).status,400);
  assert.equal((await create({studio:'true'})).status,400);
  const practice=await create({studio:true,practice:true});
+ assert.match(practice.data.code,/^[0-9]{10}$/);
  const base='/api/room/'+practice.data.code;
  assert.equal((await req(base+'/join',{name:'Test'})).status,409);
  assert.equal((await req(base+'/intro-photos')).status,403);
@@ -290,6 +330,7 @@ test('A test invitation creates only a new test, with controls scoped to that te
  const trial=await req('/api/test/start',{mode:'team',trial:false},access.cookie);
  const other=await req('/api/test/start',{},access.cookie);
  assert.equal(trial.status,200);
+ assert.match(trial.data.code,/^[0-9]{10}$/);
  const base='/api/room/'+trial.data.code;
  assert.notEqual(other.data.code,trial.data.code);
  assert.equal((await req('/test/'+trial.data.code)).status,200);
@@ -320,4 +361,65 @@ test('A test invitation creates only a new test, with controls scoped to that te
  assert.ok((await req(base+'/vote',{questionId:s.question.id,optionId:s.question.options[0].id,trialTurn:s.trialTurn,commandId:'ok'},phone)).data.accepted);
  assert.equal((await view()).phase,'CLOSED');
  assert.equal((await req('/api/room/'+live.data.code+'/snapshot?role=display',undefined,auth)).data.count,0);
+});
+
+test('Studio preloads just one upcoming clip per reveal and keeps it inaccessible until MEDIA',async()=>{
+ const bank=structuredClone(demoBank);
+ bank.questions[5].media={before:'video1.mp4'};
+ bank.questions[6].media={before:'video2.mp4'};
+ bank.questions[40].media={before:'41a.mp4',after:'41b.mp4'};
+ const room=createRoom('0123456789',bank,'individual',Date.now(),{studio:true,practice:true});
+ const loads=[],tasks=[];
+ const ctx={storage:{sql:{exec:()=>[]}},getWebSockets:()=>[],waitUntil:p=>tasks.push(p)};
+ const stub=new QuizRoom(ctx,{MEDIA:{get:async name=>{
+   loads.push(name);
+   if(name==='v2/video2.mp4')throw Error('offline');
+   return Uint8Array.of(1,2,3).buffer;
+ }}});
+ stub.read=()=>room;stub.write=()=>{};
+ const access={'x-role':'host','x-expires-at':String(Date.now()+300000)};
+ async function send(input){
+   const response=await stub.fetch(new Request('https://internal/command',{
+     method:'POST',headers:{...access,'Content-Type':'application/json'},body:JSON.stringify(input)
+   }));
+   assert.equal(response.status,200);
+   assert.deepEqual(Object.keys(await response.json()),['accepted','revision']);
+ }
+ const step=(type,extra={})=>({type,autoOpen:true,seconds:null,commandId:crypto.randomUUID(),
+   expectedPhase:room.phase,questionId:room.bank.questions[room.index]?.id??null,...extra});
+ const media=(name,role='display')=>stub.fetch(new Request('https://internal/media',{
+   headers:{...access,'x-role':role,'x-media':name,'Range':'bytes=1-2'}
+ }));
+ await send(step('JUMP',{ordinal:5}));
+ await send(step('CLOSE'));
+ assert.deepEqual(loads,[]);
+ const reveal=step('REVEAL');
+ await send(reveal);await send(reveal);
+ await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4']);
+ assert.equal((await media('video1.mp4')).status,403);
+ assert.equal((await media('video1.mp4','player')).status,403);
+ assert.ok(!JSON.stringify(room.audit).includes('video1.mp4'));
+ await send(step('NEXT'));
+ assert.equal((await media('video2.mp4')).status,403);
+ const ready=await media('video1.mp4');
+ assert.equal(ready.status,206);
+ assert.equal(ready.headers.get('Cache-Control'),'private, no-store');
+ assert.equal(ready.headers.get('Content-Range'),'bytes 1-2/3');
+ assert.deepEqual([...new Uint8Array(await ready.arrayBuffer())],[2,3]);
+ await send(step('OPEN',{currentMediaId:room.currentMediaId}));
+ await send(step('CLOSE'));await send(step('REVEAL'));await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4','v2/video2.mp4']);
+ await send(step('NEXT'));
+ const fallback=await media('video2.mp4');
+ assert.equal(fallback.status,200);
+ assert.deepEqual(await fallback.json(),{ok:true});
+ await send(step('JUMP',{ordinal:40}));
+ await send(step('CLOSE'));await send(step('REVEAL'));await Promise.all(tasks);
+ assert.deepEqual(loads,['v2/video1.mp4','v2/video2.mp4','v2/41a.mp4']);
+ assert.equal((await media('41a.mp4')).status,403);
+ assert.equal((await media('41b.mp4')).status,403);
+ await send(step('NEXT'));
+ assert.equal((await media('41a.mp4')).status,206);
+ assert.equal((await media('41b.mp4')).status,403);
 });

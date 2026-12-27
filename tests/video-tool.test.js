@@ -46,3 +46,20 @@ test('border detection takes the union, withholds automatic removal for dark or 
   assert.equal(analyseBorders(source,frame(0,0).repeat(5)).status,'unknown');
   assert.equal(analyseBorders(source,frame(949).repeat(5)).status,'full');
 });
+test('HD profiles preserve source timing and validate every enhanced option',()=>{
+  const enhance={ai:true,deblock:true,color:true,stabilize:true,fps60:true};
+  const hd=editPlan({...source,width:320,height:180,fps:30000/1001},{height:1080,enhance});
+  assert.equal(hd.fps,60000/1001);
+  assert.equal(hd.duration,12);
+  assert.equal(hd.width,1920);
+  assert.equal(hd.inputWidth,320);
+  assert.match(hd.prepare,/deblock/);
+  assert.doesNotMatch(hd.prepare,/scale=1920/);
+  for(const opt of [{},true,{...enhance,modelUrl:'test'},{...enhance,ai:'true'}])
+    assert.throws(()=>editPlan(source,{enhance:opt}));
+  const cropped=editPlan(source,{crop:{x:1,y:2,width:320,height:180},speed:1.5,enhance});
+  assert.equal(cropped.inputFps,37.5);
+  assert.equal(cropped.fps,60);
+  assert.equal(cropped.inputWidth,320);
+  assert.equal(cropped.duration,8);
+});

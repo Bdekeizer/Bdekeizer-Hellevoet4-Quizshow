@@ -18,6 +18,27 @@ const show = (() => {
     if(after)return [1,2,9,3,4,0,5,6,8,7,13,10,11,12][(n-1)%14];
     return groupPhotos[(n-1)%groupPhotos.length];
   }
+  // Only a manually selected and verified local reserve can be decoded early.
+  // Never query future online URLs. The room prepares those on the server.
+  let queued=null;
+  function cancelPreload(){
+    if(!queued)return;
+    const {video,objectURL}=queued;
+    queued=null;
+    video.removeAttribute('src');video.load();
+    URL.revokeObjectURL(objectURL);
+  }
+  function prepareReserve(){
+    const name=studio.nextClip();
+    const file=local.get(name);
+    if(queued&&queued.file===file&&queued.room===room)return;
+    cancelPreload();
+    if(!file||role!=='display'||studio.extended())return;
+    const video=document.createElement('video');
+    const objectURL=URL.createObjectURL(file);
+    queued={name,room,file,video,objectURL};
+    video.muted=true;video.playsInline=true;video.preload='auto';video.src=objectURL;
+  }
   async function loadReserve(event){
     const id=++importId;
     const files=[...event.target.files];
@@ -34,6 +55,7 @@ const show = (() => {
       }
       if(id!==importId)return;
       local.clear();for(const [name,file] of verified)local.set(name,file);
+      prepareReserve();
       reserveText=local.size+' / '+count+' lokaal gecontroleerd'+(local.size<count?' · overige online':'');
       if(element('fileList'))element('fileList').textContent=reserveText;
       if(current?.failed)mount(originalClip(current.name),true);
@@ -63,7 +85,10 @@ const show = (() => {
       if(e.name==='NotAllowedError'&&item.name==='intro.mp4'){
         item.unlock.hidden=false;
         report('Start de intro op de tv om geluid toe te staan.');
-      }else report('Druk op afspelen op dit scherm.');
+      }else{
+        item.controls.required(true);
+        report('Druk op afspelen op dit scherm.');
+      }
     }
   }
   function mount(name,autoplay=false,preferOnline=false){
@@ -73,13 +98,17 @@ const show = (() => {
     if(current?.stage===stage && current.name===name&&!current.failed&&!preferOnline)return;
     release();stage.hidden=false;
     stage.className='screen-video';
-    const v=document.createElement('video');
-    v.className='video';v.controls=true;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
+    const file=!preferOnline&&local.get(name);
+    const reuse=queued&&queued.name===name&&file===queued.file&&queued.room===room&&!queued.video.error;
+    const v=reuse?queued.video:document.createElement('video');
+    const objectURL=reuse?queued.objectURL:file?URL.createObjectURL(file):null;
+    if(reuse)queued=null;
+    else cancelPreload();
+    v.className='video';v.controls=false;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
     v.muted=name!=='intro.mp4';
     v.loop=name==='kamp.mp4'&&!reduceMotion();
     v.setAttribute('aria-label',name==='intro.mp4'?'Don en Ad':name==='kamp.mp4'?'Kampfilm':name.endsWith('b.mp4')?'VAR-afloop':name.endsWith('a.mp4')?'VAR-aanloop':'Kijkfragment');
-    const file=!preferOnline&&local.get(name);
-    const item=current={stage,video:v,name,stamp:studio.stamp(),objectURL:file?URL.createObjectURL(file):null,failed:false};
+    const item=current={stage,video:v,name,stamp:studio.stamp(),objectURL,failed:false};
     const footer=document.createElement('div');footer.className='video-actions';
     footer.innerHTML='<span id="mediaStatus" role="status">Laden…</span><button type="button" class="mini" id="replay">Opnieuw</button>';
     const unlock=document.createElement('button');
@@ -89,40 +118,81 @@ const show = (() => {
     item.unlock=unlock;
     const shot=framing.create(name,v);
     stage.replaceChildren(shot?.frame||v,footer,unlock);
-    if(shot){
+    const skip=stage.closest('#introLayer')?.querySelector('#endIntro');
+    const playButton=document.createElement('button');
+    playButton.type='button';playButton.className='mini';playButton.id='clipPlay';
+    footer.insertBefore(playButton,element('replay'));
+    if(skip){skip.classList.add('mini');footer.append(skip)}
+    item.controls=videoControls.attach({
+      video:v,stage,bar:footer,playButton,replayButton:element('replay'),
+      play:()=>play(),replay:()=>studio.active?studio.replay():play(true)
+    });
+    item.dispose=()=>{
+      item.controls.dispose();
+      if(skip)stage.after(skip);
+      shot?.dispose();
+      item.disposeFocus?.();
+    };
+    const presenter=role==='display'&&!!stage.closest('.question-view');
+    if(shot||presenter){
       stage.classList.add('clip-player');
-      v.controls=false;
-      const playButton=document.createElement('button'),zoom=document.createElement('button');
-      for(const button of [playButton,zoom]){button.type='button';button.className='mini'}
-      playButton.id='clipPlay';playButton.textContent='Afspelen';
-      zoom.id='clipZoom';zoom.textContent='Vergroot';zoom.setAttribute('aria-expanded','false');
-      footer.insertBefore(playButton,element('replay'));footer.append(zoom);
-      function enlarge(active){
-        stage.classList.toggle('clip-large',active);
-        zoom.textContent=active?'Verklein':'Vergroot';
-        zoom.setAttribute('aria-expanded',String(active));
+      const zoom=document.createElement('button'),back=document.createElement('button');
+      back.type='button';back.id='clipBack';back.textContent='Terug';back.className='mini';back.hidden=true;
+      zoom.type='button';zoom.className='mini';zoom.id='clipZoom';zoom.textContent='Vergroot';
+      zoom.setAttribute('aria-expanded','false');
+      footer.append(zoom,back);
+      let dismissed=false,viewPhase=state?.phase;
+      function mode(value){
+        const large=value==='large',focus=value==='focus';
+        stage.classList.toggle('clip-large',large);
+        stage.classList.toggle('clip-focus',focus);
+        document.body.classList.toggle('cinema',large||focus);
+        back.hidden=!focus;zoom.hidden=focus;
+        zoom.textContent=large?'Verklein':'Vergroot';
+        zoom.setAttribute('aria-expanded',String(large));
+      }
+      function shrink(){
+        dismissed=true;mode('normal');
+        if(document.activeElement===zoom)zoom.blur();
       }
       function escape(e){
-        if(e.key==='Escape'&&stage.classList.contains('clip-large')){
-          e.stopImmediatePropagation();enlarge(false);zoom.focus();
+        if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&
+           stage.matches('.clip-large,.clip-focus')){
+          e.stopImmediatePropagation();shrink();
         }
       }
+      function stopFocus(){
+        if(stage.classList.contains('clip-focus'))mode('normal');
+      }
+      item.syncFocus=()=>{
+        if(viewPhase!==state?.phase||studio.extended())mode('normal');
+        viewPhase=state?.phase;
+      };
       window.addEventListener('keydown',escape,true);
-      zoom.onclick=()=>enlarge(!stage.classList.contains('clip-large'));
-      playButton.onclick=()=>v.paused ? play() : v.pause();
-      on('play',()=>{playButton.textContent='Pauze'});
-      on('pause',()=>{playButton.textContent='Afspelen'});
-      on('ended',()=>enlarge(false));
-      on('error',()=>{enlarge(false);element('mediaStatus').classList.add('clip-error')});
-      item.dispose=()=>{
+      zoom.onclick=()=>stage.classList.contains('clip-large')?shrink():mode('large');
+      back.onclick=shrink;
+      function focusClip(){
+        if(!dismissed&&presenter&&stage.closest('.watching')&&!studio.extended()&&
+           !stage.classList.contains('clip-large'))mode('focus');
+      }
+      // Reserve the whole screen before decoding the first frame, also during buffering.
+      if(autoplay)focusClip();
+      on('playing',focusClip);
+      on('pause',()=>{dismissed=false;stopFocus()});
+      on('ended',()=>mode('normal'));
+      on('error',()=>mode('normal'));
+      item.disposeFocus=()=>{
         window.removeEventListener('keydown',escape,true);
-        shot.dispose();enlarge(false);
+        mode('normal');
       };
     }
-    element('replay').onclick=()=>studio.active?studio.replay():play(true);
+    if(stage.matches('.clip-focus,#introLayer #videoSlot')){
+      stage.tabIndex=-1;
+      stage.focus({preventScroll:true});
+    }
     function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
-    on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar · '+Math.ceil(v.duration)+' sec')});
-    on('playing',()=>{unlock.hidden=true;report('Speelt af')});
+    on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar')});
+    on('playing',()=>{unlock.hidden=true;item.controls.required(false);report('Speelt af')});
     on('waiting',()=>report('Beeld laden…'));
     on('pause',()=>{if(!v.ended&&!item.failed)report('Gepauzeerd')});
     on('ended',()=>{
@@ -135,16 +205,19 @@ const show = (() => {
       if(file)return mount(name,autoplay,true);
       if(role==='display'&&!preferOnline&&/^[45]\d[ab]/.test(name))return mount('s-'+name,autoplay,true);
       unlock.hidden=true;item.failed=true;report('Laden mislukt. Probeer opnieuw.');
+      element('mediaStatus').classList.add('clip-error');
       element('replay').textContent='Opnieuw laden';
     });
-    v.src=item.objectURL||url(clipVariant(name));
+    if(!reuse)v.src=item.objectURL||url(clipVariant(name));
     if(autoplay&&!studio.extended())play();
   }
   function closeIntro(){
     release();
     if(element('introLayer'))element('introLayer').hidden=true;
   }
+  function syncFocus(){current?.syncFocus?.()}
   function cue(){
+    prepareReserve();
     if(state.studio&&state.introDone&&element('introLayer')&&!element('introLayer').hidden)closeIntro();
     if(studio.extended())return;
     const event=state.cue;
@@ -180,5 +253,6 @@ const show = (() => {
       button('play','Afspelen','id="playMedia"')+button('pause','Pauzeer video','id="pauseMedia"')+
       (!lobby?button('replay','Opnieuw'):'')+'</div><small id="tvStatus" aria-live="polite"></small></div>';
   }
-  return {mount,release,cue,photo,still,tools,bindTools,controls,reduceMotion,play,closeIntro,loadReserve};
+  window.addEventListener('pagehide',cancelPreload);
+  return {mount,release,cancelPreload,syncFocus,cue,photo,still,tools,bindTools,controls,reduceMotion,play,closeIntro,loadReserve};
 })();

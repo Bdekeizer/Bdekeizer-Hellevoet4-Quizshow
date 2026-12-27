@@ -3,6 +3,7 @@
 All clip requests are intercepted before opening Studio. Only the synthetic video
 rectangle is sampled in memory. No room data, private files or images are saved.
 """
+import hashlib
 import os
 import subprocess
 from io import BytesIO
@@ -72,6 +73,45 @@ def check_layout(page, stage):
     assert not problems, (page.viewport_size, stage, problems)
 
 
+def reveal_controls(page):
+    rect = page.locator("#videoSlot video").bounding_box()
+    x, y = rect["x"]+rect["width"]/2, rect["y"]+rect["height"]/2
+    if page.viewport_size["width"] < 600:
+        page.touchscreen.tap(x, y)
+    else:
+        page.mouse.move(x-12, y)
+        page.mouse.move(x, y)
+    page.wait_for_function("""() => {
+        const bar = document.querySelector('.film-controls');
+        return getComputedStyle(bar).opacity === '1' && getComputedStyle(bar).pointerEvents === 'auto'
+            && bar.querySelector('.video-clock').textContent.includes(' / ');
+    }""")
+
+
+def check_focus(page):
+    """Fill the mirror from frame one. Only deliberate input should show controls."""
+    page.wait_for_selector("#videoSlot.clip-focus")
+    page.wait_for_function("""() => {
+        const video = document.querySelector('#videoSlot video').getBoundingClientRect();
+        const viewer = document.querySelector('#videoSlot').getBoundingClientRect();
+        if (viewer.width !== innerWidth || viewer.height !== innerHeight) return false;
+        return video.width >= innerWidth - 2 || video.height >= innerHeight - 2;
+    }""")
+    assert not page.is_visible("#studioBar") and not page.is_visible("#questionText")
+    assert page.evaluate("""() => {
+        const bar = document.querySelector('.film-controls');
+        return getComputedStyle(bar).opacity==='0' && getComputedStyle(bar).pointerEvents==='none';
+    }""")
+    reveal_controls(page)
+    for selector in ("#clipPlay", "#replay", "#clipBack"):
+        assert page.is_visible(selector)
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.film-controls')).opacity === '0'")
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".clip-focus", state="detached")
+    assert page.is_visible("#studioBar") and not page.locator("dialog[open]").count()
+    assert page.evaluate("!document.querySelector('#videoSlot video').paused")
+
+
 def check_edges(page, time, ratio):
     """Seek the paused test pattern. The visible right edge must not be black."""
     page.evaluate("t => {document.querySelector('#videoSlot video').currentTime = t}", time)
@@ -92,6 +132,7 @@ def check_edges(page, time, ratio):
 
 def check_zoom(page):
     """Video and all three controls must be above the fixed Studio toolbar."""
+    reveal_controls(page)
     page.click("#clipZoom")
     page.wait_for_selector(".clip-large #clipZoom[aria-expanded=true]")
     page.wait_for_function("""() => {
@@ -102,6 +143,7 @@ def check_zoom(page):
             && v.width > 0 && v.height > 0
             && (Math.abs(f.width-v.width)<2 || Math.abs(f.height-v.height)<2);
     }""")
+    reveal_controls(page)
     for selector in (".clip-frame video", "#clipPlay", "#replay", "#clipZoom"):
         assert page.locator(selector).evaluate("""el => {
             const r = el.getBoundingClientRect();
@@ -123,7 +165,9 @@ def rehearse(page, n):
     assert page.evaluate("state.practice && !state.count && !state.question.options.length")
     assert page.is_disabled("#advance") and not page.locator("[data-option]").count()
     assert page.evaluate("!document.querySelector('#videoSlot video').controls")
+    check_focus(page)
     check_layout(page, "MEDIA")
+    reveal_controls(page)
     page.click("#clipPlay")
     page.wait_for_function("() => document.querySelector('#videoSlot video').paused")
     width, wider = SHOTS[n]
@@ -135,6 +179,7 @@ def rehearse(page, n):
     previous = page.evaluate("state.currentMediaId")
     page.keyboard.press("r")
     page.wait_for_function("id => state.phase === 'MEDIA' && state.currentMediaId !== id", arg=previous)
+    page.wait_for_selector("#videoSlot.clip-focus")
     play_to_end(page, f"video{n-5}.mp4")
     phase(page, "OPEN", n)
     assert page.locator("[data-option]").count() == 4
@@ -150,6 +195,7 @@ def rehearse(page, n):
         const result = document.querySelector('#response').getBoundingClientRect();
         return result.top >= 0 && result.bottom <= document.querySelector('#studioBar').getBoundingClientRect().top+1;
     }""")
+    reveal_controls(page)
     page.click("#replay")
     page.wait_for_function("""() => {
         const v = document.querySelector('#videoSlot video');
@@ -157,6 +203,77 @@ def rehearse(page, n):
     }""")
     phase(page, "REVEALED", n)
     print("PASS", page.viewport_size, "question", n, flush=True)
+
+
+def check_hd(page, clips, hd):
+    """A replacement 16:9 video must ignore the old strip measurements."""
+    clips["video1.mp4"] = hd
+    page.click("#more")
+    page.fill("#jumpOrdinal", "6")
+    page.click("#jumpPractice")
+    phase(page, "MEDIA", 6)
+    page.wait_for_selector("#videoSlot.clip-focus")
+    page.wait_for_function("""() => {
+        const video = document.querySelector('#videoSlot video');
+        const rect = video.getBoundingClientRect();
+        return video.videoWidth === 1920 && Math.abs(rect.width/rect.height - 16/9)<.01 &&
+          (innerWidth <= 600 ? rect.width >= innerWidth - 18 :
+            Math.abs(rect.height / innerHeight - 1)<.01);
+    }""")
+    reveal_controls(page)
+    page.click("#clipPlay")
+    page.wait_for_selector("#studioBar")
+    assert page.evaluate("document.querySelector('#videoSlot video').paused")
+    reveal_controls(page)
+    page.click("#clipPlay")
+    page.wait_for_selector("#videoSlot.clip-focus")
+    reveal_controls(page)
+    page.click("#clipBack")
+    page.wait_for_selector("#studioBar")
+    assert page.evaluate("!document.querySelector('#videoSlot video').paused")
+    print("PASS 1080p", page.viewport_size, flush=True)
+
+
+def check_local_preload(page, hd):
+    """Only decode the verified local reserve. Reuse its detached player on NEXT."""
+    page.click("#more")
+    page.fill("#jumpOrdinal", "5")
+    page.click("#jumpPractice")
+    phase(page, "OPEN", 5)
+    page.route("**/media-manifest", lambda route: route.fulfill(json={
+        "video1.mp4": {"size": len(hd), "sha": hashlib.sha256(hd).hexdigest()}
+    }))
+    page.evaluate("""() => {
+        const create = document.createElement.bind(document);
+        window.prepared = [];
+        document.createElement = (...args) => {
+            const node = create(...args);
+            if (node instanceof HTMLVideoElement) window.prepared.push(node);
+            return node;
+        };
+    }""")
+    page.click("#more")
+    page.click("#studioDialog .media-tools summary")
+    with TemporaryDirectory() as folder:
+        (Path(folder) / "video1.mp4").write_bytes(hd)
+        page.set_input_files("#mediaFolder", folder)
+        page.wait_for_function("() => document.querySelector('#fileList').textContent.includes('1 / 1')")
+        page.click("#dismiss")
+        page.click("#advance")
+        phase(page, "CLOSED", 5)
+        assert page.evaluate("window.prepared.length === 0")
+        page.wait_for_timeout(350)
+        page.click("#advance")
+        phase(page, "REVEALED", 5)
+        page.wait_for_function("""() => window.prepared.length===1 &&
+            !window.prepared[0].isConnected && window.prepared[0].currentSrc.startsWith('blob:') &&
+            window.prepared[0].readyState>=1""")
+        page.wait_for_timeout(350)
+        page.click("#advance")
+        phase(page, "MEDIA", 6)
+        page.wait_for_selector("#videoSlot.clip-focus")
+        assert page.evaluate("document.querySelector('#videoSlot video')===window.prepared[0]")
+        print("PASS verified local read-ahead", flush=True)
 
 
 def synthetic_media(route, clips):
@@ -177,10 +294,17 @@ def synthetic_media(route, clips):
 
 
 def run():
-    clips = {f"video{n-5}.mp4": clip_bytes(*data) for n, data in SHOTS.items()}
+    original = {f"video{n-5}.mp4": clip_bytes(*data) for n, data in SHOTS.items()}
+    with TemporaryDirectory() as folder:
+        output = Path(folder) / "hd.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "smptebars=s=1920x1080:r=12:d=8", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-movflags", "+faststart", str(output)], check=True)
+        hd = output.read_bytes()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         for w, h in [(375, 735), (1280, 720), (1920, 1080)]:
+            clips = original.copy()
             context = browser.new_context(viewport={"width": w, "height": h},
                                           is_mobile=w == 375, has_touch=w == 375,
                                           service_workers="block")
@@ -202,6 +326,9 @@ def run():
             phase(page, "LOBBY")
             for n in SHOTS:
                 rehearse(page, n)
+            check_hd(page, clips, hd)
+            if w == 1280:
+                check_local_preload(page, hd)
             assert not errors, errors
             context.close()
         browser.close()

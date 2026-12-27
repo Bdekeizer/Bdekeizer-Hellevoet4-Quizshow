@@ -1,6 +1,7 @@
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {chmod,link,lstat,mkdtemp,realpath,rm,stat} from 'node:fs/promises';
+import {renderHD} from './enhance.mjs';
+import {writeFile,chmod,link,lstat,mkdtemp,realpath,rm,stat} from 'node:fs/promises';
 import {dirname,join,resolve} from 'node:path';
 import {analyseBorders,editPlan,streamInfo} from './recipe.mjs';
 
@@ -42,12 +43,16 @@ async function exportMp4(input,output,source,plan,profile,signal){
   if(!target.toLowerCase().endsWith('.mp4'))throw Error('Kies een nieuw .mp4-bestand als uitvoer.');
   const existing=await lstat(target).catch(e=>{if(e.code!=='ENOENT')throw e});
   if(existing)throw Error('Uitvoer bestaat al. Kies een nieuwe naam.');
+  const sidecar=target+'.json';
+  if(plan.enhance&&await lstat(sidecar).catch(e=>{if(e.code!=='ENOENT')throw e}))
+    throw Error('Het controlerapport bestaat al. Kies een nieuwe naam.');
   const temp=await mkdtemp(join(dirname(target),'.h4-video-'));
   const file=join(temp,'video.mp4');
   try{
     const quality=profile==='mobile'?['-crf','23','-maxrate','1600k','-bufsize','2800k']:['-crf','18'];
     const audio=plan.audio?['-map','0:'+source.audio,'-af',plan.audio,'-c:a','aac','-b:a','160k','-ac','2']:['-an'];
-    await run('ffmpeg',[...ffmpeg,'-n',...inputArgs,'-ss',plan.start.toFixed(6),'-t',plan.length.toFixed(6),
+    const report=plan.enhance?await renderHD({plan:{...plan,mobile:profile==='mobile'},source,path:input,output:file},signal):null;
+    if(!report)await run('ffmpeg',[...ffmpeg,'-n',...inputArgs,'-ss',plan.start.toFixed(6),'-t',plan.length.toFixed(6),
       '-i',input,'-map','0:'+source.video,'-vf',plan.video,...audio,'-map_metadata','-1','-map_chapters','-1',
       '-fps_mode:v','cfr','-r',plan.fps.toFixed(6),'-c:v','libx264','-threads','4','-preset','medium',
       '-profile:v','high','-pix_fmt','yuv420p',...quality,'-movflags','+faststart',file],signal);
@@ -56,13 +61,21 @@ async function exportMp4(input,output,source,plan,profile,signal){
     const invalidAudio=plan.audio
       ?result.audioCodec!=='aac'||!result.audioDuration||Math.abs(result.audioDuration-plan.duration)>0.1
       :result.audio!==null;
-    if(result.videoCodec!=='h264'||result.width!==plan.width||result.height!==plan.height||
+    if(result.videoCodec!=='h264'||Math.abs(result.fps-plan.fps)>.01||result.width!==plan.width||result.height!==plan.height||
       invalidAudio||Math.abs(result.duration-plan.duration)>tolerance)
       throw Error('Uitvoercontrole mislukt. Controleer de beeldmaat, speelduur en het geluid.');
     await chmod(file,0o600);
     // Atomic create-if-absent, including if another export finished meanwhile.
+    if(report){
+      const summary=join(temp,'report.json');
+      await writeFile(summary,JSON.stringify(report,null,2),{mode:0o600});
+      await link(summary,sidecar);
+      try{await link(file,target)}
+      catch(e){await rm(sidecar);throw e}
+      return {result,report};
+    }
     await link(file,target);
-    return result;
+    return {result};
   }finally{await rm(temp,{recursive:true,force:true})}
 }
 
@@ -79,6 +92,6 @@ export async function videoJob({path,output,settings,autoCrop,detectOnly,profile
     settings={...settings,crop:borders.crop};
     plan=editPlan(source,settings);
   }
-  const result=await exportMp4(input,output,source,plan,profile,signal);
-  return {source,borders,result};
+  const exported=await exportMp4(input,output,source,plan,profile,signal);
+  return {source,borders,...exported};
 }

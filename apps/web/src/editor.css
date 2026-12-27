@@ -23,8 +23,13 @@
 #ve-work .ve-text{padding:4px 6px}
 #ve-work .ve-info>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #ve-compare{flex-shrink:0}
-.ve-screen{margin:12px 0;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#02060f;aspect-ratio:16/9;max-height:52svh}
-#ve-preview{display:block;width:100%;height:100%;object-fit:contain}
+.ve-screen{
+  --ve-limit:52svh;--ve-ratio:1.77778;
+  width:min(100%,calc(var(--ve-limit) * var(--ve-ratio)));aspect-ratio:var(--ve-ratio);
+  margin:12px auto;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#02060f;
+}
+#ve-preview,#ve-result{display:block;width:100%;height:100%;object-fit:contain}
+#ve-preview-note{display:block;margin:10px 0;color:#d4e5ff}
 .ve-tools{display:grid;gap:10px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:#0b1c34df}
 .ve-divider{padding-top:8px;border-top:1px solid var(--line)}
 .ve-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -43,9 +48,26 @@
 #ve-progress:empty{display:none}
 #ve-save{display:grid;place-items:center;text-align:center;color:#071c18;background:var(--green);font-weight:800;border-radius:10px;text-decoration:none}
 #ve-more{margin-top:5px}
-#ve-more summary{cursor:pointer;color:#c3d9ff;padding:6px 0}
-#ve-more code{display:block;padding:10px;background:#060f20;border-radius:8px;margin:10px 0;line-height:1.5}
+.ve summary{cursor:pointer;color:#c3d9ff;padding:6px 0}
+.ve details code{display:block;padding:10px;background:#060f20;border-radius:8px;margin:10px 0;line-height:1.5;user-select:all}
 #ve-json{width:100%}
+.ve-hd,#ve-report-result{padding:0 12px;border:1px solid #416087;border-radius:12px;background:#112745}
+.ve-hd:has(#ve-enhance:checked){border-color:#6298f6}
+.ve-hd label{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:42px;padding-block:6px;color:#e4edff}
+.ve-hd label:first-child>span{display:grid;padding-block:3px}
+.ve-hd small{font-size:.84rem}
+.ve-hd input[type=checkbox]{flex-shrink:0;margin:0}
+#ve-options{border-top:1px solid #416087;padding-block:4px 12px}
+#ve-options>small{display:block;padding-top:4px;color:#c3d9ff}
+#ve-steps{display:grid;gap:7px;padding-top:8px}
+#ve-steps code{color:#e4edff}
+#ve-steps details p{margin-block:8px}
+#ve-report{margin:18px 0;padding:10px 16px;border:1px solid var(--line);border-radius:16px;background:#0b1c34df}
+#ve-report>summary{font-weight:700}
+#ve-report-result{display:grid;gap:6px;padding-block:12px;margin:8px 0 12px}
+#ve-report-result:empty{display:none}
+#ve-report-result small{color:var(--green)}
+#ve-load-report{margin-block:10px;font-size:.92rem}
 @media(min-width:1040px){
   #ve-work>section{position:sticky;top:8px}
   .ve section .ve-pair{grid-template-columns:1fr 1fr auto auto;align-items:end}
@@ -63,13 +85,13 @@
   .ve input[type=number]{padding:6px 4px}
   .ve .ve-pair{gap:6px}
   .ve .ve-row label{font-size:.83rem}
-  .ve .ve-screen{margin:8px 0}
+  .ve .ve-screen{margin-block:8px}
 }
 @media(max-width:360px){
   .ve aside .ve-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ve .ve-title{flex-wrap:wrap}
+  .ve #ve-height{min-width:0}
 }
-.ve-screen{width:100%}
 .ve-timeline{position:relative;display:grid;align-items:center}
 .ve-timeline::before{content:'';position:absolute;inset:calc(50% - 7px) var(--trim-right,0%) calc(50% - 7px) var(--trim-left,0%);border-radius:4px;background:#41689e;border-inline:3px solid #91c2ff;pointer-events:none}
 #ve-seek{position:relative}
@@ -77,6 +99,6 @@
   .app.ve{padding-block:12px}
   .ve .rule{margin:10px 0}
   .ve .ve-title{margin-bottom:10px}
-  .ve-screen{max-height:clamp(210px,calc(100svh - 440px),390px);margin:8px 0}
+  .ve-screen{--ve-limit:clamp(210px,calc(100svh - 440px),390px);margin-block:8px}
   .ve .ve-tools{gap:7px;padding-block:10px}
 }

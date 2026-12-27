@@ -1,6 +1,6 @@
 {
   "name": "hellevoet4-quizshow",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,12 +9,15 @@
   "scripts": {
     "test": "node --test packages/domain/test/*.test.ts tests/*.test.js",
     "build": "node scripts/build.mjs",
-    "check": "node --check scripts/offline.mjs && node --check scripts/build.mjs && node --check scripts/local-server.mjs && node --check apps/web/src/trial.js && node --check apps/web/src/studio.js && node --check apps/web/src/studio-home.js && node --check apps/web/src/program.js && node --check apps/web/src/show.js && node --check apps/web/src/sync.js && node --check apps/web/src/start.js && node --check apps/web/src/host.js && node --check apps/web/src/board.js && node --check apps/web/src/app.js && node --check apps/worker/src/security.js && node --check apps/worker/src/media.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js && node --check apps/web/src/framing.js && node --check apps/web/src/editor.js && node --check tools/video/recipe.mjs && node --check tools/video/ffmpeg.mjs && node --check tools/video/index.mjs && node --check tests/check-framing.mjs && node --check tests/video-cli.mjs",
+    "check": "node --check scripts/offline.mjs && node --check scripts/build.mjs && node --check scripts/local-server.mjs && node --check apps/web/src/trial.js && node --check apps/web/src/studio.js && node --check apps/web/src/studio-home.js && node --check apps/web/src/program.js && node --check apps/web/src/video-controls.js && node --check apps/web/src/show.js && node --check apps/web/src/sync.js && node --check apps/web/src/start.js && node --check apps/web/src/host.js && node --check apps/web/src/board.js && node --check apps/web/src/app.js && node --check apps/worker/src/security.js && node --check apps/worker/src/media.js && node --check apps/worker/src/index.js && node --check apps/worker/src/room.js && node --check packages/game/engine.js && node --check apps/web/src/framing.js && node --check apps/web/src/editor.js && node --check tools/video/recipe.mjs && node --check tools/video/ffmpeg.mjs && node --check tools/video/index.mjs && node --check tests/check-framing.mjs && node --check tests/video-cli.mjs && node --check tools/video/studio.mjs && node --check tools/video/bridge.js && node --check tools/video/enhance.mjs",
     "dev": "node scripts/local-server.mjs",
     "build:demo": "node scripts/build.mjs --demo",
     "test:integration": "node --test tests/worker-integration.mjs",
     "video": "node tools/video/index.mjs",
-    "test:video": "node --test tests/video-cli.mjs",
-    "test:frames": "node tests/check-framing.mjs"
+    "test:video": "node --test tests/video-cli.mjs tests/video-studio.mjs",
+    "test:frames": "node tests/check-framing.mjs",
+    "video:studio": "node tools/video/studio.mjs",
+    "test:hd": "python3 tests/hd_models.py && python3 tests/hd_pipeline.py && node --test tests/video-hd.mjs",
+    "test:hd:browser": "python3 tests/hd_browser.py"
   }
 }
