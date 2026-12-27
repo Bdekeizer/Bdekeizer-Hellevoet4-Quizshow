@@ -156,3 +156,7 @@ Maak een herbruikbare, lokale videobewerker in de repo met een visuele editor vo
 ## Presentatie 0.9.0
 
 De intro, kijkvragen en VAR beginnen direct in een schermvullend vlak met behoud van beeldverhouding. Er verschijnt geen standaard browserbediening of tijdsaanduiding bij het laden of starten, ook bij een stilstaande muis boven een nieuwe video. Beweging boven de speler, aanraking of toetsenbordfocus ontsluit de bediening. Bij vertrek of inactiviteit verdwijnt deze weer. Een geblokkeerde start of fout moet herkenbaar en oplosbaar blijven. Pas na het laatste videoframe van een aanloop opent Studio de vraag en begint de antwoordtijd. De VAR-afloop blijft tussen sluiten en handmatig onthullen. De pauze en eindstand houden hun eigen schermindeling.
+
+## 0.9.1 Quizavond zonder wachtwoord
+
+Een besloten presentatielink op `/avond#…` geeft dertig dagen toegang tot **Start quizavond** op deze laptop. De browser verwijdert het fragment direct. Het spel heeft alle vijftig vragen en echte deelnemers. Een nieuwe uitnodiging geeft alleen het recht om eigen quizavonden te starten. Een aparte beveiligde cookie per spel geeft de bediening voor de levensduur van dat spel, maximaal 24 uur. De presentator kan de eigen avond hervatten, presenteren en scores downloaden. Een spelcode, QR-code of testlink geeft geen bedieningsrechten. De aparte regie, oplossingen vooraf en het uitgeven van nieuwe links blijven bij de beheerder. Er wordt geen privé-inhoud vrij op internet gezet.

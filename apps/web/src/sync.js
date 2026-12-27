@@ -129,6 +129,7 @@ function updateConnection(){
 function endSession(error){
   if(studio.active){
     studio.stop();
+    if(route[0]==='avond'){location.replace('/avond');return}
     if(route[0]==='test'||state?.trial){location.replace('/test');return}
     if(error.status===403){location.replace('/host');return}
   }

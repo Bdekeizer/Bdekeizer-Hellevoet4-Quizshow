@@ -54,3 +54,9 @@ De editor opent lokale bestanden met een object-URL. De browserexport ondersteun
 De speler toont een eigen balk op verzoek. Zo verschijnt bij de start geen browserbediening en zorgt een muis die al op het scherm staat niet voor een overlay. De tijd en knoppen zijn beschikbaar met de muis, een aanraking of Tab. Een geblokkeerde start en een laadfout houden een herstelactie in beeld.
 
 De presentatie gebruikt de volledige beschikbare ruimte vanaf het laden. Het echte einde van het fragment opent de stemming. Tijdens de aanloop stuurt de server ook bij VAR geen vraagtekst, wedstrijd of opties naar de zaal. De ingelogde privéregie blijft afzonderlijk. De bronbestanden en de bestaande selectie van actieve beeldranden blijven gelijk.
+
+## Presenteren zonder wachtwoord in 0.9.1
+
+De quizmasters gebruiken een aparte presentatielink. Een eerder gedeelde testlink blijft beperkt tot de korte route. De speler hoeft alleen de QR-code of de tien cijfers te kennen. De presentatie gebruikt dezelfde spelregels en zaalweergave als de volledige Studio. Een uitnodiging mag geen andere sessie beheren of de antwoorden vooraf opvragen.
+
+De server controleert ondertekende rechten voor het starten en voor de eigen kamer afzonderlijk. De browser verwijdert de uitnodiging direct uit de adresbalk en bewaart alleen de spelcode als snelkoppeling. Een herstart in dezelfde browser behoudt de spelspecifieke cookie. De geldigheidsduur van de link staat los van de levensduur van een al gestarte avond.

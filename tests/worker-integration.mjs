@@ -10,7 +10,8 @@ async function req(path,body,cookie='',headers={}){
  const h={Cookie:cookie,...headers};if(body!==undefined){h.Origin=headers.Origin||origin;h['Content-Type']='application/json'}
  const r=await worker.fetch(new Request(origin+path,{method:body===undefined?'GET':'POST',headers:h,body:body===undefined?undefined:JSON.stringify(body)}),env);
  const data=r.headers.get('Content-Type')?.includes('application/json')?await r.json():await r.text();
- return {status:r.status,data,cookie:r.headers.get('Set-Cookie')?.split(';')[0]}
+ const setCookie=r.headers.get('Set-Cookie');
+ return {status:r.status,data,cookie:setCookie?.split(';')[0],setCookie}
 }
 test('Worker router, host auth, SQLite room, 30 joins, private projections, votes, role separation',async()=>{
  assert.equal((await req('/api/host/create',{mode:'individual'})).status,403);
@@ -361,6 +362,105 @@ test('A test invitation creates only a new test, with controls scoped to that te
  assert.ok((await req(base+'/vote',{questionId:s.question.id,optionId:s.question.options[0].id,trialTurn:s.trialTurn,commandId:'ok'},phone)).data.accepted);
  assert.equal((await view()).phase,'CLOSED');
  assert.equal((await req('/api/room/'+live.data.code+'/snapshot?role=display',undefined,auth)).data.count,0);
+});
+
+test('A private night link presents all 50 questions without a host password, bots or access to other rooms',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
+ const auth='host='+await hostToken(env.HOST_KEY,Date.now());
+ const session=async cookie=>(await req('/api/night/session',undefined,cookie)).data.allowed;
+ const access=invite=>req('/api/night/access',{invite});
+ assert.equal(await session(''),false);
+ assert.equal((await req('/api/host/night-invite',{})).status,403);
+ assert.equal((await req('/api/night/start',{})).status,403);
+ assert.equal((await access('invalid')).status,403);
+
+ const issued=await req('/api/host/night-invite',{},auth);
+ assert.equal(issued.status,200);
+ const {invite,expiresAt}=issued.data;
+ assert.ok(invite&&expiresAt>Date.now());
+ const testLink=(await req('/api/host/test-invite',{},auth)).data;
+ assert.equal((await access(testLink.invite)).status,403);
+ assert.equal((await req('/api/test/access',{invite})).status,403);
+ const trialAccess=await req('/api/test/access',{invite:testLink.invite});
+ assert.equal(trialAccess.status,200);
+ assert.equal(await session(trialAccess.cookie),false);
+ assert.equal((await req('/api/night/start',{},trialAccess.cookie)).status,403);
+ const ticket=await access(invite);
+ assert.equal(ticket.status,200);
+ assert.match(ticket.setCookie,/; HttpOnly/i);
+ assert.equal(await session(ticket.cookie),true);
+ assert.equal((await req('/api/test/session',undefined,ticket.cookie)).data.allowed,false);
+ assert.equal((await req('/api/test/start',{},ticket.cookie)).status,403);
+ const night=await req('/api/night/start',{},ticket.cookie);
+ assert.equal(night.status,200);
+ const {code}=night.data,base='/api/room/'+code;
+ assert.match(code,/^[0-9]{10}$/);
+ assert.match(night.setCookie,/; HttpOnly/i);
+ assert.ok(night.setCookie.includes('Path='+base+'/;'));
+ for(const cookie of [ticket.cookie,night.cookie]){
+   assert.equal((await req('/api/host/session',undefined,cookie)).data.authenticated,false);
+   for(const action of ['create','night-invite','test-invite'])
+     assert.equal((await req('/api/host/'+action,{},cookie)).status,403);
+   assert.equal((await req(base+'/snapshot?role=host',undefined,cookie)).status,403);
+   assert.equal((await req(base+'/ws?role=host',undefined,cookie,{Origin:origin,Upgrade:'websocket'})).status,403);
+   assert.equal((await req(base+'/pair',{},cookie)).status,403);
+ }
+ const other=await req('/api/host/create',{studio:true,mode:'individual'},auth);
+ const trial=await req('/api/test/start',{},trialAccess.cookie);
+ for(const room of [other,trial])assert.equal(room.status,200);
+ for(const [target,cookie] of [[night,ticket.cookie],[night,trial.cookie],[trial,night.cookie],[other,night.cookie]]){
+   const path='/api/room/'+target.data.code;
+   for(const action of ['snapshot?role=display','qr','roster','results'])
+     assert.equal((await req(path+'/'+action,undefined,cookie)).status,403);
+   assert.equal((await req(path+'/command',{},cookie)).status,403);
+ }
+
+ const view=async()=>{
+   const r=await req(base+'/snapshot?role=display',undefined,night.cookie);
+   assert.equal(r.status,200);
+   assert.equal(r.data.hostAnswer,undefined);
+   return r.data;
+ };
+ let s=await view();
+ assert.ok(s.studio&&!s.practice&&!s.trial&&!s.botCount&&s.mode==='individual');
+ assert.equal(s.phase,'LOBBY');assert.equal(s.count,0);assert.equal(s.total,50);
+ assert.equal((await req(base+'/qr',undefined,night.cookie)).status,200);
+ const phone=await req(base+'/join',{name:'Speler'});
+ assert.equal(phone.status,200);
+ const roster=await req(base+'/roster',undefined,night.cookie);
+ assert.deepEqual(roster.data.players.map(p=>p.name),['Speler']);
+ async function step(type,extra={}){
+   const r=await req(base+'/command',{type,commandId:crypto.randomUUID(),expectedPhase:s.phase,
+     questionId:s.question?.id??null,seconds:null,autoOpen:true,...extra},night.cookie);
+   assert.equal(r.status,200,type);
+   s=await view();
+ }
+ await step('START');
+ for(let n=1;n<=50;n++){
+   assert.equal(s.question.ordinal,n);
+   if(s.phase==='MEDIA')await step('OPEN',{currentMediaId:s.currentMediaId});
+   assert.equal(s.phase,'OPEN');assert.equal(s.count,1);assert.equal(s.voteCount,0);
+   const pad=(await req(base+'/snapshot?role=player',undefined,phone.cookie)).data;
+   assert.ok(pad.answerPad&&!pad.question.prompt&&!pad.question.media);
+   assert.deepEqual(pad.question.options,s.question.options);
+   const vote=await req(base+'/vote',{questionId:s.question.id,optionId:pad.question.options[0].id,
+     commandId:'vote-'+n},phone.cookie);
+   assert.equal(vote.data.accepted,true);
+   s=await view();
+   assert.equal(s.phase,'CLOSED');assert.equal(s.voteCount,1);assert.equal(s.result,undefined);
+   if(n>=41&&s.question.media?.before){
+     await step('OUTCOME');
+     await step('OUTCOME_PLAYED',{outcomeId:s.outcomeId});
+   }
+   await step('REVEAL');await step('NEXT');
+ }
+ assert.equal(s.phase,'FINISHED');assert.equal(s.ranking.length,1);
+ const results=await req(base+'/results',undefined,night.cookie);
+ assert.equal(results.status,200);assert.match(results.data,/Speler/);
+ t.mock.timers.setTime(expiresAt);
+ assert.equal((await access(invite)).status,403);
+ assert.equal(await session(ticket.cookie),false);
+ assert.equal((await req('/api/night/start',{},ticket.cookie)).status,403);
 });
 
 test('Studio preloads just one upcoming clip per reveal and keeps it inaccessible until MEDIA',async()=>{

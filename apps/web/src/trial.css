@@ -15,7 +15,7 @@
 .trial-home .entry .trial-privacy{font-size:.91rem;line-height:1.5;color:#b1c7e1;margin:18px 0 0}
 .home-trial{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-top:12px;padding-top:5px;border-top:1px solid var(--line)}
 .home-trial a{font-size:.95rem;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
-.home-trial #copyTrial{color:var(--green)}
+.home-trial :is(#copyTrial,#copyNight){color:var(--green)}
 @media(max-width:940px){
   .trial-home .entry{width:60vw}
   .trial-home .entry .trial-guide{font-size:.95rem}
@@ -55,4 +55,10 @@
 @media(max-width:360px) {
   .trial-home .entry .trial-privacy{font-size:.79rem}
   .trial-home .entry .trial-guide{font-size:.86rem}
+}
+
+.night-home .entry h1{font-size:clamp(48px,min(7.5vw,12svh),120px)}
+.night-home #startNight:not(.primary){background:#0b2344d6;border-color:#94afcc}
+@media(max-width:700px) and (orientation:portrait){
+  .night-home .entry h1{font-size:14vw}
 }

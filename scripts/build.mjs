@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import {demoBank} from './demo-bank.mjs';
 const root=new URL('../',import.meta.url);
 const assets={};
-const scripts=['video-controls','framing','editor','trial','program','studio-home','studio','show','sync','start','host','board','app'];
+const scripts=['video-controls','framing','editor','trial','night','program','studio-home','studio','show','sync','start','host','board','app'];
 const styles=['video-controls','framing','editor','trial','studio-home','presentation','styles','experience','board','quiz-controls','pitch'];
 const assetsList=[['index.html','text/html; charset=utf-8'],
   ...scripts.map(f=>[f+'.js','text/javascript; charset=utf-8']),

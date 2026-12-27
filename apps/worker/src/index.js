@@ -52,32 +52,39 @@ async function mediaInventory(media){
 }
 
 const day=86400000;
-async function testRequest(req,env,path,host,now){
-  if(req.method!==(path==='/api/test/session'?'GET':'POST'))return wrongMethod();
-  if(path==='/api/host/test-invite'){
+// Signed invitations can only create a new room of their own kind. Keep the
+// existing trial scopes stable so previously issued test links still work.
+const invitations={
+  test:{cookie:'trial',scope:'',trial:true},
+  night:{cookie:'night',scope:'night:',trial:false}
+};
+async function invitationRequest(req,env,kind,action,host,now){
+  const {cookie:prefix,scope,trial}=invitations[kind];
+  if(req.method!==(action==='session'?'GET':'POST'))return wrongMethod();
+  if(action==='invite'){
     if(!host)return unauthorized();
     const expiresAt=now+30*day;
-    return json({invite:await trialPass('invite',env.HOST_KEY,expiresAt),expiresAt});
+    return json({invite:await trialPass(scope+'invite',env.HOST_KEY,expiresAt),expiresAt});
   }
-  if(path==='/api/test/access'){
+  if(action==='access'){
     const {invite}=await jsonBody(req);
-    const until=await trialExpiry(invite,'invite',env.HOST_KEY,now);
+    const until=await trialExpiry(invite,scope+'invite',env.HOST_KEY,now);
     if(!until)return unauthorized();
-    const ticket=await trialPass('create',env.HOST_KEY,until);
-    return json({ok:true},200,{'Set-Cookie':setCookie('trial_access',ticket,Math.ceil((until-now)/1000))});
+    const ticket=await trialPass(scope+'create',env.HOST_KEY,until);
+    return json({ok:true},200,{'Set-Cookie':setCookie(prefix+'_access',ticket,Math.ceil((until-now)/1000))});
   }
-  const allowed=host||!!await trialExpiry(cookie(req,'trial_access'),'create',env.HOST_KEY,now);
-  if(path==='/api/test/session')return json({allowed});
-  if(!allowed)return unauthorized();
+  const allowed=host||!!await trialExpiry(cookie(req,prefix+'_access'),scope+'create',env.HOST_KEY,now);
+  if(action==='session')return json({allowed});
+  if(action!=='start'||!allowed)return unauthorized();
   const client=await hash(req.headers.get('CF-Connecting-IP')||'local');
-  const limiter=env.ROOM.get(env.ROOM.idFromName('trial-start:'+client));
+  const limiter=env.ROOM.get(env.ROOM.idFromName(prefix+'-start:'+client));
   const quota=await limiter.fetch('https://internal/limit');
   if(!(await quota.json()).allowed)return json({error:'RATE_LIMIT'},429);
-  const result=await createSession(env,{mode:'individual',studio:true,trial:true});
+  const result=await createSession(env,{mode:'individual',studio:true,trial});
   if(!result.ok)return result;
   const {code}=await result.json();
-  const pass=await trialPass('room:'+code,env.HOST_KEY,now+day);
-  return json({code},200,{'Set-Cookie':'trial_'+code+'='+pass+'; Path=/api/room/'+code+'/; Max-Age=86400; HttpOnly; Secure; SameSite=Strict'});
+  const pass=await trialPass(scope+'room:'+code,env.HOST_KEY,now+day);
+  return json({code},200,{'Set-Cookie':prefix+'_'+code+'='+pass+'; Path=/api/room/'+code+'/; Max-Age=86400; HttpOnly; Secure; SameSite=Strict'});
 }
 
 async function roomRequest(req,env,u,match,hostUntil){
@@ -102,17 +109,20 @@ async function roomRequest(req,env,u,match,hostUntil){
     if(requested==='host'||requested==='display')role=requested;
   }
   const trialUntil=hostUntil?0:await trialExpiry(cookie(req,'trial_'+code),'room:'+code,env.HOST_KEY,Date.now());
+  const nightUntil=hostUntil||trialUntil?0:await trialExpiry(cookie(req,'night_'+code),'night:room:'+code,env.HOST_KEY,Date.now());
+  const presenterUntil=trialUntil||nightUntil;
   if(role==='host'){
-    if(!hostUntil&&!(trialUntil&&['command','roster','results'].includes(action)))return unauthorized();
-    expiresAt=hostUntil||trialUntil;
+    if(!hostUntil&&!(presenterUntil&&['command','roster','results'].includes(action)))return unauthorized();
+    expiresAt=hostUntil||presenterUntil;
   }
   if(role==='display'||name){
-    expiresAt=hostUntil||trialUntil||await displayExpiry(req,code,env.HOST_KEY,Date.now());
+    expiresAt=hostUntil||presenterUntil||await displayExpiry(req,code,env.HOST_KEY,Date.now());
     if(expiresAt)role='display';
     else if(!name)return unauthorized();
   }
   const headers=new Headers({'x-role':role,'x-expires-at':String(expiresAt)});
   if(trialUntil&&role!=='player')headers.set('x-trial-only','1');
+  if(nightUntil&&role!=='player')headers.set('x-night-only','1');
   if(role==='player')headers.set('x-player-token',cookie(req,'p_'+code));
   if(action==='join'||action==='claim')headers.set('x-client',await hash(req.headers.get('CF-Connecting-IP')||'local'));
   if(action==='ws'){
@@ -156,7 +166,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.9.0'});
+    if(path==='/api/health')return json({ok:true,version:'0.9.1'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){
@@ -169,9 +179,13 @@ export default {async fetch(req,env){
     }
     const token=cookie(req,'host');
     const host=await validHost(token,env.HOST_KEY,now);
-    if(['/api/test/access','/api/test/start','/api/test/session','/api/host/test-invite'].includes(path))
-      return await testRequest(req,env,path,host,now);
-    if(path==='/api/host/session')return json({authenticated:host});
+    const invite=/^\/api\/host\/(test|night)-invite$/.exec(path);
+    if(invite)return await invitationRequest(req,env,invite[1],'invite',host,now);
+    const session=/^\/api\/(test|night)\/(access|session|start)$/.exec(path);
+    if(session)return await invitationRequest(req,env,session[1],session[2],host,now);
+    if(path==='/api/host/session')return json({
+      authenticated:host,canPresent:!!await trialExpiry(cookie(req,'night_access'),'night:create',env.HOST_KEY,now)
+    });
     if(path==='/api/host/create'&&isPost){
       if(!host)return unauthorized();
       const {mode,studio,practice}=await jsonBody(req);
@@ -190,7 +204,7 @@ export default {async fetch(req,env){
     if(match)return await roomRequest(req,env,u,match,host?Number(token.split('.')[0]):0);
     if(path.startsWith('/api/'))return json({error:'NOT_FOUND'},404);
     if(req.method!=='GET'&&req.method!=='HEAD')return wrongMethod();
-    const asset=ASSETS[path]||((path==='/'||path==='/host'||path==='/video'||path==='/test'||/^\/test\/[A-F0-9]{10}$/.test(path)||/^\/(join|play|display)\/[A-F0-9]{10}$/.test(path))?ASSETS['/index.html']:null);
+    const asset=ASSETS[path]||((path==='/'||path==='/host'||path==='/video'||path==='/test'||path==='/avond'||/^\/(test|avond)\/[A-F0-9]{10}$/.test(path)||/^\/(join|play|display)\/[A-F0-9]{10}$/.test(path))?ASSETS['/index.html']:null);
     if(!asset)return new Response('Not found',{status:404,headers:security});
     return new Response(asset.body,{headers:{...security,'Content-Type':asset.type,'Cache-Control':'no-store'}})
   }catch(e){return json({error:e.status?e.message:'INTERNAL_ERROR'},e.status||500)}

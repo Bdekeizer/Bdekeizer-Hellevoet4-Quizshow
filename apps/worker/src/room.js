@@ -107,6 +107,7 @@ export class QuizRoom {
       const pairHash=typeof pairing==='string'&&/^[a-f0-9]{64}$/.test(pairing)?await hash(pairing):null;
       let s=this.read();if(!s)return json({error:'ROOM_NOT_FOUND'},404);
       if(req.headers.get('x-trial-only')==='1'&&!s.trial)return forbidden();
+      if(req.headers.get('x-night-only')==='1'&&(!s.studio||s.practice||s.trial))return forbidden();
       const at=Date.now(),roomEnd=s.createdAt+ROOM_MS;
       if(at>=roomEnd)return json({error:'ROOM_EXPIRED'},410);
       const expiresAt=role==='player'?roomEnd:Math.min(roomEnd,Number(req.headers.get('x-expires-at')));
