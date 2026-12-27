@@ -1,5 +1,11 @@
 # Implementatiestatus • 27 december 2026
 
+## Release 0.11.0
+
+- De standaardtijd is 15 seconden. De presentator kan komende vragen instellen en een open of gepauzeerde vraag verlengen tot 30 seconden. Een eerdere keuze behoudt zijn punten.
+- Alle 55 unittests, de strikte TypeScript-controle en 13 integratietests met de demo en met de privébuild slaagden. De tests controleren onder meer de oude en nieuwe sluitingstijd, herhaalde verzoeken en scores voor en na verlenging.
+- In Chromium zijn de presentatielink, de testavond, de aparte regie, de bediening op één scherm en de Studio-proef met 50 vragen en 23 fragmenten doorlopen. Verlengen via T, de presentatiebalk en Meer is gecontroleerd, evenals het herstellen van de gekozen tijd na herladen. De presentatiebalk is gecontroleerd van 360 tot 1366 pixels. Controleer op locatie ook de eigen telefoons en tv.
+
 ## Release 0.10.0
 
 - De telefoon en laptop ondersteunen wisselen tot de deadline. De server bewaart per speler één keuze en het moment van de laatste wijziging. Stand, persoonlijke score en export gebruiken dezelfde puntentelling.

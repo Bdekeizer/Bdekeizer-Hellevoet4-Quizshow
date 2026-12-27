@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQuestion, open, close, pause, resume, expire, submitVote, reveal, score, publicView, type PrivateQuestion } from '../src/question.ts';
+import { createQuestion, open, close, pause, resume, expire, extend, submitVote, reveal, score, publicView, type PrivateQuestion } from '../src/question.ts';
 
 const question: PrivateQuestion = {
   id: 'demo', prompt: 'Demo question', options: [{ id: 'A', label: 'Alpha' }, { id: 'B', label: 'Beta' }],
@@ -8,6 +8,42 @@ const question: PrivateQuestion = {
 };
 const ready = () => open(createQuestion(question), 1000, 30000);
 
+test('default 15s extends to 30s total with no jump in the remaining bonus', () => {
+  const s = open(createQuestion(question), 1000);
+  assert.equal(s.deadlineMs, 16000);
+  const early = submitVote(s, 'early', 'demo', 'B', 4000);
+  if (!early.accepted) assert.fail(early.code);
+  const extended = extend(early.state, 7000);
+  assert.equal(publicView(extended).durationMs, 30000);
+  assert.equal(extended.deadlineMs, 31000);
+  assert.throws(() => extend(extended, 8000), /CANNOT_EXTEND/);
+  const atExtension = submitVote(extended, 'now', 'demo', 'B', 7000);
+  if (!atExtension.accepted) assert.fail(atExtension.code);
+  const halfway = submitVote(atExtension.state, 'later', 'demo', 'B', 19000);
+  if (!halfway.accepted) assert.fail(halfway.code);
+  const result = reveal(expire(halfway.state, 31000));
+  assert.deepEqual(['early', 'now', 'later'].map(id => score(result, id)), [900, 800, 650]);
+});
+test('extending a paused timer adds only the missing time without resuming it', () => {
+  const paused = pause(open(createQuestion(question), 0, 20000), 10000);
+  const extended = extend(paused, 60000);
+  assert.equal(extended.phase, 'PAUSED');
+  assert.equal(extended.deadlineMs, null);
+  assert.equal(extended.remainingMs, 20000);
+  const resumed = resume(extended, 90000);
+  assert.equal(resumed.deadlineMs, 110000);
+  const vote = submitVote(resumed, 'one', 'demo', 'B', 100000);
+  if (!vote.accepted) assert.fail(vote.code);
+  assert.equal(score(reveal(close(vote.state)), 'one'), 625);
+});
+test('extension never reopens an expired timer or changes untimed or long questions', () => {
+  const s = open(createQuestion(question), 0);
+  assert.equal(extend(s, 15000).phase, 'CLOSED');
+  assert.throws(() => extend(close(s), 1000), /WRONG_PHASE/);
+  for (const duration of [null, 30000, 45000]) {
+    assert.throws(() => extend(open(createQuestion(question), 0, duration), 1000), /CANNOT_EXTEND/);
+  }
+});
 test('only correct answers earn points after reveal, scaled by the remaining time', () => {
   let s = ready();
   for (const [id, option, time] of [

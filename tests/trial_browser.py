@@ -110,6 +110,7 @@ def play_question(page, phone, n, score, replay=False):
     phase(phone, "OPEN", n)
     inspect_projection(page)
     assert page.evaluate("state.trial && state.count === 6 && state.voteCount === 5")
+    assert page.evaluate("state.durationMs === 15000")
     assert phone.evaluate("state.ownVote === null")
     assert phone.evaluate("state.ownScore") == score
     if n == 1:
@@ -127,6 +128,13 @@ def play_question(page, phone, n, score, replay=False):
     selected(phone, option)
     page.wait_for_function("() => state.voteCount === 6 && state.phase === 'OPEN'")
     if n == 1:
+        deadline = page.evaluate("state.deadline")
+        page.click("#extendTime")
+        for client in (page, phone):
+            client.wait_for_function("() => state.durationMs === 30000")
+            assert client.evaluate("state.deadline") == deadline + 15000
+        assert not page.is_visible("#extendTime")
+        selected(phone, option)
         page.reload()
         phone.reload()
         phase(page, "OPEN", n)

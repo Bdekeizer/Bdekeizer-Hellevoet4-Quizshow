@@ -93,6 +93,72 @@ test('server time excludes pauses and scores the last real change, even after re
  assert.equal(view('player','wrong').ownRank,4);
 });
 
+test('extending the default 15 s preserves past points and stretches only the remaining bonus',()=>{
+ let s=init();
+ for(const name of ['early','before','after','edited'])join(s,name,name,'hash-'+name);
+ cmd(s,'START',1000,{autoOpen:true});
+ assert.equal(s.deadline,16000);
+ assert.equal(snapshot(s,'display',null,1000).durationMs,15000);
+ vote(s,'early','B',4000);
+ vote(s,'edited','A',5000,'original');
+ vote(s,'before','B',7000);
+ const extend={type:'EXTEND',commandId:'extend',questionId:'q01',expectedPhase:'OPEN'};
+ const revision=command(s,extend,7000);
+ vote(s,'after','B',7000);
+ s=JSON.parse(JSON.stringify(s));
+ assert.equal(command(s,extend,8000),revision);
+ assert.throws(()=>cmd(s,'EXTEND',8000),/CANNOT_EXTEND/);
+ for(const role of ['display','host','player']){
+   const view=snapshot(s,role,'early',8000);
+   assert.equal(view.durationMs,30000);
+   assert.equal(view.deadline,31000);
+ }
+ // 6 s used, 300 bonus points left over 24 s. At 18 s, exactly 150 remain.
+ assert.equal(tick(s,16000),false);
+ vote(s,'edited','B',19000,'edit','original');
+ assert.equal(tick(s,31000),true);
+ cmd(s,'REVEAL',31001);
+ for(const [name,points] of [['early',900],['before',800],['after',800],['edited',650]])
+   assert.equal(snapshot(s,'player',name,31002).ownDelta,points);
+ cmd(s,'NEXT',32000,{autoOpen:true});
+ assert.equal(s.deadline,47000);
+ vote(s,'early','B',39500);
+ cmd(s,'CLOSE',40000);cmd(s,'REVEAL',40001);
+ assert.equal(snapshot(s,'player','early',40002).ownDelta,750);
+});
+
+test('a paused 20 or 25 s timer extends to 30 s of active time without resuming',()=>{
+ for(const seconds of [20,25]){
+   const s=init();join(s,'Player','p','hash');
+   cmd(s,'START');cmd(s,'OPEN',1000,{seconds});
+   cmd(s,'PAUSE',11000);
+   cmd(s,'EXTEND',51000);
+   const paused=snapshot(s,'player','p',51500);
+   assert.equal(paused.phase,'PAUSED');assert.equal(paused.deadline,null);
+   assert.equal(paused.durationMs,30000);assert.equal(paused.remaining,20000);
+   cmd(s,'RESUME',61000);
+   assert.equal(s.deadline,81000);
+   vote(s,'p','B',71000);
+   cmd(s,'CLOSE',72000);cmd(s,'REVEAL',72001);
+   assert.equal(snapshot(s,'player','p',72002).ownDelta,seconds===20?625:650);
+ }
+});
+
+test('an extension cannot start a clock, exceed 30 s, or reopen expired answers',()=>{
+ for(const seconds of [null,30]){
+   const s=init();cmd(s,'START');
+   assert.throws(()=>cmd(s,'EXTEND',100),/WRONG_PHASE/);
+   cmd(s,'OPEN',200,{seconds});
+   const before=structuredClone(s);
+   assert.throws(()=>cmd(s,'EXTEND',300),/CANNOT_EXTEND/);
+   assert.deepEqual(s,before);
+ }
+ const s=init();cmd(s,'START');cmd(s,'OPEN',5000);
+ assert.equal(s.deadline,20000);
+ assert.throws(()=>cmd(s,'EXTEND',20000),/STALE_STATE/);
+ assert.equal(s.phase,'CLOSED');assert.equal(s.deadline,null);
+});
+
 test('before reveal secret answer absent in all public phases',()=>{const s=init();join(s,'Player','p','secret-token');cmd(s,'START');for(const phase of ['MEDIA','OPEN','PAUSED','CLOSED']){if(phase==='OPEN')cmd(s,'OPEN',0,{seconds:30});if(phase==='PAUSED')cmd(s,'PAUSE',1);if(phase==='CLOSED')cmd(s,'CLOSE');let text=JSON.stringify(snapshot(s,'player','p',0));assert.doesNotMatch(text,/SECRET_ANSWER|secret-token|hostAnswer|correct/)}cmd(s,'REVEAL');assert.equal(snapshot(s,'display',null,0).result.correct,'B')});
 test('server deadline, pause/resume, no early reveal',()=>{const s=init();join(s,'Player','p','hash');cmd(s,'START');assert.throws(()=>cmd(s,'REVEAL'),/WRONG_PHASE/);cmd(s,'OPEN',1000,{seconds:30});cmd(s,'PAUSE',11000);assert.equal(s.remaining,20000);assert.throws(()=>vote(s,'p'),/WRONG_PHASE/);cmd(s,'RESUME',50000);assert.equal(s.deadline,70000);assert.equal(tick(s,70000),true);assert.throws(()=>vote(s,'p','B',70000),/WRONG_PHASE/)});
 test('void removes score and tie ranks stable',()=>{const s=init();join(s,'Player','p','hash');join(s,'Other','other','hash2');cmd(s,'START');cmd(s,'OPEN',0,{seconds:null});vote(s,'p');cmd(s,'CLOSE');cmd(s,'REVEAL');assert.equal(scores(s)[0].score,1000);cmd(s,'VOID');assert.deepEqual(scores(s).map(x=>x.rank),[1,1])});
