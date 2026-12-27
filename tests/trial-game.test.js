@@ -11,9 +11,9 @@ const trial=()=>createRoom('0000000000',bank,'individual',0,{studio:true,trial:t
 const screen=s=>snapshot(s,'display',null,100);
 const mobile=s=>snapshot(s,'player','phone',100);
 let sequence=0;
-function send(s,type,extra={}){
+function send(s,type,extra={},now=100){
   return command(s,{type,commandId:String(++sequence),expectedPhase:s.phase,
-    questionId:q(s)?.id??null,seconds:30,trialTurn:s.trialTurn,autoOpen:true,...extra},100);
+    questionId:q(s)?.id??null,seconds:30,trialTurn:s.trialTurn,autoOpen:true,...extra},now);
 }
 function choice(s){
   return {questionId:q(s).id,optionId:'B',commandId:'v'+(++sequence),trialTurn:s.trialTurn};
@@ -89,7 +89,27 @@ test('solo trial runs from intro to final standings with automatic choices and g
   assert.equal(Object.keys(s.votes).length,25);
 });
 
-test('human votes close the trial, rewind resets later scores and rejects delayed input',()=>{
+test('a human in a timed trial can change a choice after all bots have voted',()=>{
+  const s=trial();
+  join(s,'Phone','phone','private-token');
+  send(s,'START');
+  const first={...choice(s),optionId:'A'};
+  castVote(s,'phone',first,1100);
+  assert.equal(s.phase,'OPEN');assert.equal(mobile(s).voteCount,6);
+  const change={...choice(s),previousVoteId:mobile(s).ownVoteId};
+  castVote(s,'phone',change,15100);
+  assert.equal(mobile(s).ownVote,'B');
+  assert.equal(mobile(s).voteCount,6);
+  assert.equal(s.phase,'OPEN');
+  send(s,'CLOSE',{},15101);send(s,'REVEAL',{},15102);
+  assert.equal(mobile(s).ownDelta,750);
+  send(s,'JUMP',{ordinal:1},15103);
+  assert.equal(mobile(s).ownScore,0);
+  assert.equal(mobile(s).voteCount,5);
+  assert.throws(()=>castVote(s,'phone',change,15104),/STALE_STATE/);
+});
+
+test('human votes close an untimed trial, rewind resets later scores and rejects delayed input',()=>{
   const s=trial();
   join(s,'Phone','phone','private-token');join(s,'Other','other','another-token');
   send(s,'START');
@@ -99,8 +119,9 @@ test('human votes close the trial, rewind resets later scores and rejects delaye
   const first=choice(s);
   castVote(s,'phone',first,101);
   assert.equal(s.phase,'OPEN');
-  send(s,'JUMP',{ordinal:1});
+  send(s,'JUMP',{ordinal:1,seconds:null});
   assert.equal(mobile(s).ownVote,null);
+  assert.ok(!mobile(s).ownVoteId);
   assert.equal(mobile(s).voteCount,5);
   assert.throws(()=>castVote(s,'phone',first,102),/STALE_STATE/);
   assert.throws(()=>castVote(s,'phone',{...choice(s),trialTurn:undefined},102),/STALE_STATE/);
@@ -113,13 +134,13 @@ test('human votes close the trial, rewind resets later scores and rejects delaye
   assert.equal(s.phase,'CLOSED');
   assert.equal(mobile(s).ownScore,0);
   send(s,'REVEAL');
-  assert.equal(mobile(s).ownScore,100);
+  assert.equal(mobile(s).ownScore,1000);
   const afterFirst=scores(s);
   send(s,'JUMP',{ordinal:30});
   castVote(s,'phone',choice(s),105);
   send(s,'CLOSE');
   send(s,'REVEAL');
-  assert.equal(mobile(s).ownScore,200);
+  assert.equal(mobile(s).ownScore,2000);
   send(s,'VOID');
   send(s,'JUMP',{ordinal:6});
   assert.deepEqual(scores(s),afterFirst);
@@ -130,6 +151,6 @@ test('human votes close the trial, rewind resets later scores and rejects delaye
   send(s,'OPEN',{currentMediaId:s.currentMediaId});
   const restored=JSON.parse(JSON.stringify(s));
   assert.equal(mobile(restored).voteCount,5);
-  assert.equal(mobile(restored).ownScore,100);
+  assert.equal(mobile(restored).ownScore,1000);
   assert.equal(mobile(restored).trialTurn,s.trialTurn);
 });

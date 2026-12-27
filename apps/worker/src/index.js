@@ -166,7 +166,7 @@ export default {async fetch(req,env){
   try {
     if(isPost&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
     if(req.headers.get('Upgrade')?.toLowerCase()==='websocket'&&!sameOrigin(req))return json({error:'BAD_ORIGIN'},403);
-    if(path==='/api/health')return json({ok:true,version:'0.9.1'});
+    if(path==='/api/health')return json({ok:true,version:'0.10.0'});
     if(isPost&&Number(req.headers.get('Content-Length')||0)>4096)return json({error:'PAYLOAD_TOO_LARGE'},413);
     if(path==='/api/logout'&&isPost)return json({ok:true},200,{'Set-Cookie':setCookie('host','',0)});
     if(path==='/api/login'&&isPost){

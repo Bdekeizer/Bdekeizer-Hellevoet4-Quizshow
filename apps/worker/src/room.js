@@ -167,7 +167,12 @@ export class QuizRoom {
       }
       if(path==='/vote'){
         if(role!=='player')return json({error:'NOT_AUTHORIZED'},403);
-        castVote(s,id,input,Date.now());this.write(s);this.broadcast(s);return json({accepted:true})
+        const previous=s.revision;
+        castVote(s,id,input,Date.now());
+        if(s.revision!==previous){this.write(s);this.broadcast(s)}
+        // Acknowledge the exact projection, including the version of this vote.
+        // This is also the immediate update for players using HTTP fallback.
+        return json({accepted:true,view:snapshot(s,'player',id,Date.now())})
       }
       if(path==='/command'){
         if(role!=='host')return json({error:'NOT_AUTHORIZED'},403);

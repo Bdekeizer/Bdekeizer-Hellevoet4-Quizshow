@@ -1,6 +1,7 @@
 """Regression: host and player share a browser, with actual mouse and keyboard voting."""
 import os
 from playwright.sync_api import sync_playwright
+from studio_browser import phase, score_after, selected
 base=os.getenv('BASE_URL','http://127.0.0.1:8787')
 if not base.startswith('http://127.0.0.1:'):
     raise SystemExit('Local preview only')
@@ -28,19 +29,30 @@ with sync_playwright() as pw:
     with player.expect_response(lambda r:r.url.endswith('/vote')) as result:
         player.click('[data-option=A]')
     assert result.value.status==200
-    player.wait_for_selector('.answer.selected:disabled')
-    assert player.evaluate("state.ownVote")== 'A'
-    host.click('[data-command=CLOSE]');host.click('[data-command=REVEAL]')
+    selected(player, 'A')
+    player.locator('[data-option=B]').focus();player.keyboard.press('Enter')
+    selected(player, 'B')
+    host.click('[data-command=CLOSE]')
+    phase(player, 'CLOSED', 1)
+    assert player.evaluate("state.voteCount===1 && state.ownVote==='B'")
+    assert not player.locator('.answer:enabled').count()
+    host.click('[data-command=REVEAL]')
     player.wait_for_selector('.answer-info')
+    score=score_after(player, timed=False)
     host.click('[data-command=NEXT]')
     player.wait_for_function("()=>state.question.ordinal===2 && state.phase==='OPEN'")
     player.locator('[data-option=B]').focus();player.keyboard.press('Enter')
-    player.wait_for_selector('.answer.selected:disabled')
-    assert player.evaluate("state.ownVote")=='B'
+    selected(player, 'B')
     host.click('[data-command=CLOSE]');host.click('[data-command=REVEAL]')
+    phase(player, 'REVEALED', 2)
+    score=score_after(player, score, timed=False)
     host.uncheck('#autoOpen');host.click('[data-command=NEXT]')
     player.wait_for_selector('#voteState.waiting-state')
     assert player.locator('.answer:enabled').count()==0
     host.click('[data-command=OPEN]');player.wait_for_selector('.answer:enabled')
+    host.click('[data-command=CLOSE]');host.click('[data-command=REVEAL]')
+    phase(player, 'REVEALED', 3)
+    assert player.evaluate("state.ownVote===null && state.ownDelta===0")
+    assert score_after(player, score, timed=False)==score
     browser.close()
     print('PASS desktop mouse, keyboard, same browser host/player, automatic and manual opening')

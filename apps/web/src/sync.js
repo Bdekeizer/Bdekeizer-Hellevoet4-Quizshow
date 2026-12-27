@@ -39,10 +39,9 @@ const roomSync=(()=>{
     bc?.close();bc=null;
   }
   function apply(next){
-    if(next.code!==room||state&&next.revision<state.revision)return;
-    // A snapshot sent before the vote acknowledgement may arrive afterwards.
-    if(role==='play'&&state?.ownVote&&state.question?.id===next.question?.id&&state.trialTurn===next.trialTurn&&!next.ownVote)
-      next.ownVote=state.ownVote;
+    // WebSocket, HTTP acknowledgements and polling can arrive out of order.
+    if(!active||next.code!==room||state&&next.revision<state.revision)return;
+    if(state&&next.revision===state.revision&&next.serverNow<state.serverNow)return;
     clockOffset=next.serverNow-Date.now();
     state=next;lastSync=Date.now();
     if(role==='play')rememberRoom(state.trial?'trial-player':'player',room);
@@ -117,7 +116,7 @@ const roomSync=(()=>{
     },10000);
   }
   const label=()=>connected?'● Verbonden':Date.now()-lastSync<6000?'● Via reserveverbinding':'○ Opnieuw verbinden';
-  return {start,stop,wake,refresh,label};
+  return {start,stop,wake,refresh,label,apply};
 })();
 function updateConnection(){
   const el=document.querySelector('#connection');

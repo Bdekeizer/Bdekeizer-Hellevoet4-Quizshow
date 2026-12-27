@@ -103,7 +103,7 @@ footer{padding-top:5mm;font-weight:bold}
 <p>Jouw naam &nbsp; _______________________________________ &nbsp; Start bij vraag &nbsp; ______</p>
 <p>Omcirkel per vraag één letter. Zet bij het nakijken een vinkje rechts voor elk goed antwoord.</p>
 <div>${columns}</div>
-<footer>Online beginstand ________ + ______ goede antwoorden × 100 = ________ punten</footer>
+<footer>Online beginstand ________ + ______ goede antwoorden × 1.000 = ________ punten</footer>
 <p>Tel alleen vragen mee die je op papier speelde en die nog niet in je beginstand zitten.</p></html>`;
 }
 
@@ -236,7 +236,7 @@ function present(questions) {
     print.target = '_blank';
     print.rel = 'noopener';
     info.append(make('small', 'De grote voetbalquiz'), make('h1', 'Hellevoet 4'),
-      make('p', 'Speel mee op papier. Schrijf je naam, de eerste papieren vraag en je online beginstand op. Elk goed antwoord is 100 punten waard.'), print);
+      make('p', 'Speel mee op papier. Schrijf je naam, de eerste papieren vraag en je online beginstand op. Elk goed antwoord is 1.000 punten waard.'), print);
     scene.append(photo(0));
     action('Speel de intro', () => movie('intro'));
   }
@@ -351,7 +351,7 @@ function present(questions) {
       option.append(make('b', o.id), make('span', o.label));
       options.append(option);
     }
-    info.append(make('small', reveal ? 'Goed antwoord · ' + q.correct + ' · +100 punten' :
+    info.append(make('small', reveal ? 'Goed antwoord · ' + q.correct + ' · +1.000 punten' :
       q.fixture || 'Omcirkel één letter'), make('h2', q.prompt), options);
     if (reveal && q.explanation) {
       const explanation = make('p', q.explanation);
@@ -373,7 +373,7 @@ function present(questions) {
   function finish() {
     const info = frame('finish', 'hero', 'Eindsignaal');
     info.append(make('small', 'De eindstand'), make('h1', 'Wie wint?'),
-      make('p', 'Tel de goede antwoorden op papier. Vermenigvuldig met 100 en tel je online beginstand erbij op. Geef je blad aan de quizmaster.'));
+      make('p', 'Tel de goede antwoorden op papier. Vermenigvuldig met 1.000 en tel je online beginstand erbij op. Geef je blad aan de quizmaster.'));
     scene.append(photo(1, true));
     action('Terug naar de start', welcome);
   }

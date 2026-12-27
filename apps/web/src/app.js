@@ -6,7 +6,7 @@ const phases={LOBBY:'Lobby',MEDIA:'Vraag bekijken',OPEN:'Antwoorden open',PAUSED
 let state=null,ws=null,retry=700,connected=false,clockOffset=0,renderKey='',pending=false,seconds=30,autoOpen=true,room='',role='',bc=null,toastTimer;
 const route=location.pathname.split('/').filter(Boolean);
 const showToast=(s)=>{toast.textContent=s;toast.classList.add('active');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('active'),4200)};
-const errorText={NO_PLAYERS:'Laat eerst een speler meedoen of kies Oefenen.',OUTCOME_NOT_PLAYED:'Bekijk eerst de hele afloop.',STALE_MEDIA:'Dit fragment is al vervangen.',ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',ALREADY_VOTED:'Je antwoord is al geregistreerd.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
+const errorText={NO_PLAYERS:'Laat eerst een speler meedoen of kies Oefenen.',OUTCOME_NOT_PLAYED:'Bekijk eerst de hele afloop.',STALE_MEDIA:'Dit fragment is al vervangen.',ROOM_FULL:'Alle plekken zijn bezet.',WRONG_QUESTION:'De quizmaster is al bij de volgende vraag.',INVALID_PAIR:'De tv-link is al gebruikt of verlopen. Vraag de quizmaster om een nieuwe link.',OUTCOME_REQUIRED:'Speel eerst de VAR-afloop.',NOT_AUTHORIZED:'Toegang geweigerd. Controleer je code of wachtwoord.',NAME_TAKEN:'Deze naam is al in gebruik.',ROOM_LOCKED:'De quiz is begonnen. Nieuwe deelname is gesloten.',ROOM_NOT_FOUND:'Deze spelcode bestaat niet.',ROOM_EXPIRED:'Deze quizsessie is verlopen.',STALE_VOTE:'Je keuze is al gewijzigd. Controleer je huidige antwoord.',WRONG_PHASE:'Even wachten: antwoorden zijn niet open.',STALE_STATE:'De quizstatus is gewijzigd. Probeer opnieuw.',RATE_LIMIT:'Even wachten en opnieuw proberen.',INVALID_NAME:'Gebruik 2 tot 24 tekens.',LATE:'De tijd is voorbij.'};
 let photoCache=new Map();
 async function photoRain(code){
   const target=document.querySelector('.app');
@@ -29,14 +29,14 @@ function busy(fn){return async e=>{e?.preventDefault();if(pending)return;pending
 function joinPage(code){app.innerHTML=shell('<section class="hero join-hero"><div id="albumCover"></div><p class="eyebrow">Spel '+esc(code)+'</p><h1>Doe mee.</h1><form class="form" id="nameForm"><label for="name">Jouw naam</label><input id="name" maxlength="24" minlength="2" placeholder="Bijv. Bram" autocomplete="nickname" required><button class="primary">Naar de lobby</button></form><a href="/">Andere spelcode</a></section>','play');document.querySelector('#nameForm').onsubmit=busy(async()=>{await api('/api/room/'+code+'/join',{name:document.querySelector('#name').value});location.replace('/play/'+code)});photoRain(code)}
 const progress=()=>'<div class="progress"><span id="progressBar"></span></div>';
 function options(interactive=false){
-  const reveal=state.result,enabled=interactive&&state.phase==='OPEN'&&!state.ownVote;
+  const reveal=state.result,enabled=interactive&&votingOpen();
   return '<div class="grid">'+state.question.options.map(o=>{
     const correct=reveal&&!reveal.void&&reveal.correct===o.id;
     const count=reveal?.distribution?.find(row=>row.id===o.id)?.count||0;
     const tally=reveal&&!reveal.void?'<span class="poll"><span>'+count+(count===1?' stem':' stemmen')+'</span>'+
       '<progress max="'+Math.max(1,state.voteCount)+'" value="'+count+'" aria-label="Stemmen op '+o.id+'"></progress></span>':'';
     return '<button class="answer'+(correct?' correct':'')+(state.ownVote===o.id?' selected':'')+'" data-option="'+o.id+'" '+
-      (enabled?'':'disabled')+'><span class="letter">'+o.id+'</span><span class="choice">'+esc(o.label)+'</span>'+tally+'</button>';
+      (interactive?'aria-pressed="'+(state.ownVote===o.id)+'" ':'')+(enabled?'':'disabled')+'><span class="letter">'+o.id+'</span><span class="choice">'+esc(o.label)+'</span>'+tally+'</button>';
   }).join('')+'</div>';
 }
 const questionHeader=()=>'<div class="statusline"><div><p class="eyebrow">RONDE '+state.question.round+' · '+esc(rounds[state.question.round-1])+'</p><span class="muted">'+(state.trial?'Testavond · ':'')+'Vraag '+state.question.ordinal+' / 50</span></div><div class="timer" id="timer">—</div></div>'+progress();
@@ -81,24 +81,46 @@ function intermission(){
   return '<section class="intermission"><h1>Bierpauze<span class="accent">.</span></h1>'+
     '<div id="videoSlot" hidden></div><p class="muted">'+(state.breakStartedAt?'<strong id="breakRemaining"></strong>':'De quizmaster gaat zo verder.')+'</p></section>';
 }
-function castButtons(){
-  document.querySelectorAll('[data-option]').forEach(el=>el.onclick=busy(async()=>{
-    if(state.phase!=='OPEN'||state.ownVote)return;
-    const questionId=state.question.id, optionId=el.dataset.option, trialTurn=state.trialTurn;
-    document.querySelectorAll('[data-option]').forEach(b=>b.disabled=true);
-    try{
-      const response=await api('/api/room/'+room+'/vote',{questionId,optionId,trialTurn,commandId:crypto.randomUUID()});
-      if(response.accepted&&state?.question?.id===questionId&&state.trialTurn===trialTurn&&!state.ownVote){
-        state.ownVote=optionId;render();
-      }
-      if(!connected)roomSync.refresh();
-    }catch(e){
-      await roomSync.refresh();
-      if(state?.phase==='OPEN'&&!state.ownVote&&state.question.id===questionId&&trialTurn===state.trialTurn&&(state.deadline===null||Date.now()+clockOffset<state.deadline))
-        document.querySelectorAll('[data-option]').forEach(b=>b.disabled=false);
-      throw e
+function votingOpen(){
+  return state?.phase==='OPEN'&&(state.deadline===null||Date.now()+clockOffset<state.deadline);
+}
+// If the player taps again during a slow request, send the latest intent
+// against the acknowledged vote. Never replay a tap on a different question.
+let sending=null;
+async function choose(optionId){
+  if(!votingOpen())return;
+  const questionId=state.question.id,trialTurn=state.trialTurn;
+  const visit=[room,questionId,trialTurn].join('/');
+  if(sending?.visit===visit){sending.choice=optionId;return}
+  if(state.ownVote===optionId)return;
+  const job=sending={visit,choice:optionId};
+  const here=()=>sending===job&&state?.question?.id===questionId&&state.trialTurn===trialTurn;
+  try{
+    while(here()&&votingOpen()&&job.choice!==state.ownVote){
+      const choice=job.choice;
+      const button=document.querySelector('[data-option="'+choice+'"]');
+      button?.setAttribute('aria-busy','true');
+      const response=await api('/api/room/'+room+'/vote',{
+        questionId,optionId:choice,trialTurn,commandId:crypto.randomUUID(),previousVoteId:state.ownVoteId
+      });
+      if(!here())return;
+      if(response.view)roomSync.apply(response.view);
+      else await roomSync.refresh();
+      if(job.choice===choice)break;
     }
-  }));
+  }catch(error){
+    if(!here())return;
+    await roomSync.refresh();
+    if(here()&&votingOpen()&&job.choice!==state.ownVote)showToast(error.message);
+  }finally{
+    if(sending===job){
+      sending=null;
+      document.querySelectorAll('[data-option][aria-busy]').forEach(el=>el.removeAttribute('aria-busy'));
+    }
+  }
+}
+function castButtons(){
+  document.querySelectorAll('[data-option]').forEach(el=>el.onclick=()=>choose(el.dataset.option));
 }
 function questionFoot(tv){
   const phase=state.phase;
@@ -108,11 +130,16 @@ function questionFoot(tv){
     (tv?esc(phases[phase]):state.ownScore+' pt')+'</b></footer>';
 }
 function voteStatus(){
-  const phase=state.phase;
-  const message=state.ownVote?'✓ Antwoord '+state.ownVote+' ontvangen':
-    phase==='OPEN'?'Kies je antwoord':phase==='MEDIA'?'Wacht op de quizmaster':
-    phase==='PAUSED'?'De timer is gepauzeerd':phase==='OUTCOME'?'Bekijk de afloop':'Antwoordtijd voorbij';
-  return state.result?'':'<div id="voteState" class="vote-state '+(phase==='OPEN'&&!state.ownVote?'ready':state.ownVote?'voted':'waiting-state')+'" role="status">'+esc(message)+'</div>';
+  if(state.result)return '';
+  const {phase,ownVote,deadline}=state;
+  const open=phase==='OPEN';
+  const message=phase==='PAUSED'?'De timer is gepauzeerd':
+    phase==='OUTCOME'?'Bekijk de afloop':phase==='MEDIA'?'Wacht op de quizmaster':
+    ownVote?'✓ Antwoord '+ownVote+' ontvangen':open?'Kies je antwoord':'Antwoordtijd voorbij';
+  const help=open?(ownVote?'Tik op een andere optie om te wijzigen.':
+    deadline===null?'Een goed antwoord levert 1.000 punten op.':'Hoe sneller je goed zit, hoe meer punten.'):'';
+  return '<div id="voteState" class="vote-state '+(open?(ownVote?'voted':'ready'):'waiting-state')+'" role="status">'+
+    esc(message)+(help?'<small>'+esc(help)+'</small>':'')+'</div>';
 }
 function answerPad(){
   const watching=state.phase==='MEDIA'||state.phase==='OUTCOME';
@@ -219,12 +246,16 @@ function updateTimer(){
   timer.classList.toggle('urgent',ms!==null&&ms<=5000);
   const bar=document.querySelector('#progressBar');
   if(bar)bar.style.width=(state.question.ordinal/50*100)+'%';
-  if(role==='play'&&state.phase==='OPEN'&&ms===0&&!state.ownVote){
+  if(role==='play'&&state.phase==='OPEN'&&ms===0){
     document.querySelectorAll('[data-option]').forEach(b=>b.disabled=true);
     const msg=document.querySelector('.question-foot span');
     if(msg&&msg.textContent!=='Tijd voorbij')msg.textContent='Tijd voorbij';
     const banner=document.querySelector('#voteState');
-    if(banner){banner.textContent='Tijd voorbij';banner.className='vote-state waiting-state'}
+    if(banner){
+      const final=state.ownVote?'Tijd voorbij · Antwoord '+state.ownVote:'Tijd voorbij';
+      if(banner.textContent!==final)banner.textContent=final;
+      banner.className='vote-state waiting-state';
+    }
   }
 }
 setInterval(updateTimer,200);

@@ -60,3 +60,9 @@ De presentatie gebruikt de volledige beschikbare ruimte vanaf het laden. Het ech
 De quizmasters gebruiken een aparte presentatielink. Een eerder gedeelde testlink blijft beperkt tot de korte route. De speler hoeft alleen de QR-code of de tien cijfers te kennen. De presentatie gebruikt dezelfde spelregels en zaalweergave als de volledige Studio. Een uitnodiging mag geen andere sessie beheren of de antwoorden vooraf opvragen.
 
 De server controleert ondertekende rechten voor het starten en voor de eigen kamer afzonderlijk. De browser verwijdert de uitnodiging direct uit de adresbalk en bewaart alleen de spelcode als snelkoppeling. Een herstart in dezelfde browser behoudt de spelspecifieke cookie. De geldigheidsduur van de link staat los van de levensduur van een al gestarte avond.
+
+## Antwoorden en snelheid in 0.10.0
+
+Een getimede vraag blijft na de laatste stem open zodat iedereen tot het einde kan wisselen. De presentator kan eerder sluiten. De server vervangt de keuze alleen als de wijziging naar de actuele stem verwijst. Dat voorkomt dat een vertraagd bericht een latere keuze overschrijft. De laatst geaccepteerde wijziging bepaalt de tijd voor de bonus. Nogmaals dezelfde optie kiezen heeft geen effect.
+
+Een goed antwoord is minimaal 500 punten waard. De resterende fractie van de stemtijd levert maximaal 500 extra punten op. Bij een vraag zonder timer of bij spelen op papier krijgt iedereen met een goed antwoord 1.000 punten. Afgeronde vragen van bestaande spellen behouden hun eerdere waardering. De correctie van de eerste VAR-vraag staat in de nieuwe privépublicatie en geldt voor nieuwe spellen.

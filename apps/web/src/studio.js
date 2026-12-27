@@ -229,6 +229,7 @@ const studio=(()=>{
     el('liveHint').textContent=extended()&&remoteStatus?remoteStatus:
       state.phase==='LOBBY'&&state.trial?'Scan de QR-code of start zonder telefoon':
       state.phase==='LOBBY'?(state.practice?'Oefen zonder deelnemers':state.count+(state.count===1?' speler':' spelers')) :
+      state.phase==='OPEN'&&state.deadline&&state.count&&state.voteCount===state.count?'Iedereen heeft gekozen · wijzigen kan nog':
       state.phase==='OPEN'?state.voteCount+' / '+state.count+' antwoorden':video?'R  ·  Herhaal video':
       state.phase==='BREAK'?(state.trial?'Druk op spatie om verder te gaan':'Hierna: voetbalkennis'):state.phase==='FINISHED'?'Eindstand':
       'Vraag '+state.question.ordinal+' / 50';

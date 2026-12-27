@@ -11,13 +11,15 @@ export type Phase = 'MEDIA' | 'OPEN' | 'PAUSED' | 'CLOSED' | 'REVEALED';
 export type QuestionState = Readonly<{
   question: PrivateQuestion;
   phase: Phase;
+  durationMs: number | null;
   deadlineMs: number | null;
   remainingMs: number | null;
   votes: ReadonlyMap<string, OptionId>;
+  pointsIfCorrect: ReadonlyMap<string, number>;
 }>;
 export type VoteResult =
   | { accepted: true; state: QuestionState }
-  | { accepted: false; code: 'WRONG_PHASE' | 'WRONG_QUESTION' | 'LATE' | 'INVALID_OPTION' | 'ALREADY_VOTED' };
+  | { accepted: false; code: 'WRONG_PHASE' | 'WRONG_QUESTION' | 'LATE' | 'INVALID_OPTION' };
 
 export function createQuestion(question: PrivateQuestion): QuestionState {
   const ids = question.options.map(o => o.id);
@@ -26,7 +28,10 @@ export function createQuestion(question: PrivateQuestion): QuestionState {
       ids.some(id => !['A', 'B', 'C', 'D'].includes(id))) {
     throw new Error('INVALID_QUESTION');
   }
-  return { question, phase: 'MEDIA', deadlineMs: null, remainingMs: null, votes: new Map() };
+  return {
+    question, phase: 'MEDIA', durationMs: null, deadlineMs: null, remainingMs: null,
+    votes: new Map(), pointsIfCorrect: new Map()
+  };
 }
 function requirePhase(state: QuestionState, ...allowed: Phase[]) {
   if (!allowed.includes(state.phase)) throw new Error('WRONG_PHASE');
@@ -35,7 +40,7 @@ export function open(state: QuestionState, nowMs: number, durationMs: number | n
   requirePhase(state, 'MEDIA');
   if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs <= 0))
     throw new Error('INVALID_DURATION');
-  return { ...state, phase: 'OPEN', deadlineMs: durationMs === null ? null : nowMs + durationMs };
+  return { ...state, phase: 'OPEN', durationMs, deadlineMs: durationMs === null ? null : nowMs + durationMs };
 }
 export function close(state: QuestionState): QuestionState {
   requirePhase(state, 'OPEN', 'PAUSED');
@@ -63,17 +68,23 @@ export function submitVote(
   if (state.phase !== 'OPEN') return { accepted: false, code: 'WRONG_PHASE' };
   if (state.deadlineMs !== null && receivedAtMs >= state.deadlineMs) return { accepted: false, code: 'LATE' };
   if (!state.question.options.some(o => o.id === optionId)) return { accepted: false, code: 'INVALID_OPTION' };
-  if (state.votes.has(participantId)) return { accepted: false, code: 'ALREADY_VOTED' };
+  if (state.votes.get(participantId) === optionId) return { accepted: true, state };
+  // The deadline moves on resume. The original duration stays fixed.
+  const points = state.durationMs === null || state.deadlineMs === null
+    ? 1000 : Math.min(1000, Math.round(500 + 500 * (state.deadlineMs - receivedAtMs) / state.durationMs));
   const votes = new Map(state.votes);
+  const pointsIfCorrect = new Map(state.pointsIfCorrect);
   votes.set(participantId, optionId);
-  return { accepted: true, state: { ...state, votes } };
+  pointsIfCorrect.set(participantId, points);
+  return { accepted: true, state: { ...state, votes, pointsIfCorrect } };
 }
 export function reveal(state: QuestionState): QuestionState {
   requirePhase(state, 'CLOSED');
   return { ...state, phase: 'REVEALED' };
 }
 export function score(state: QuestionState, participantId: string): number {
-  return state.phase === 'REVEALED' && state.votes.get(participantId) === state.question.correctOptionId ? 100 : 0;
+  if (state.phase !== 'REVEALED' || state.votes.get(participantId) !== state.question.correctOptionId) return 0;
+  return state.pointsIfCorrect.get(participantId) ?? 0;
 }
 export function publicView(state: QuestionState) {
   // Explicit allowlist; never spread private question fields.

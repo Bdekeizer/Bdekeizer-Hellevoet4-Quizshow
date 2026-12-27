@@ -48,24 +48,40 @@ export function join(s,name,id,tokenHash){
   s.players.push({id,name,tokenHash});s.revision++;
   return id
 }
-export function castVote(s,id,{questionId,optionId,commandId,trialTurn},now){
+// The remaining time is authoritative. Pausing shifts the deadline, never
+// the original budget. A stored vote keeps its value through reload and reveal.
+function pointsIfCorrect(s,now){
+  if(s.deadline===null)return 1000;
+  if(!s.durationMs)return 100; // an older question already open during deployment
+  const fraction=Math.min(1,Math.max(0,(s.deadline-now)/s.durationMs));
+  return Math.round(500+500*fraction);
+}
+export function castVote(s,id,{questionId,optionId,commandId,previousVoteId,trialTurn},now){
   tick(s,now);
   if(!s.players.some(p=>p.id===id&&!p.bot))fail('NOT_AUTHORIZED',403);
   if(s.trial&&trialTurn!==s.trialTurn)fail('STALE_STATE');
   if(!q(s)||questionId!==q(s).id)fail('WRONG_QUESTION');
+  if(typeof commandId!=='string'||commandId.length>80||!commandId)fail('INVALID_COMMAND',400);
   const key=questionId+':'+id, old=s.votes[key];
-  if(old){if(old.commandId===commandId&&old.optionId===optionId)return old;fail('ALREADY_VOTED')}
+  if(old?.commandId===commandId){
+    if(old.optionId!==optionId)fail('COMMAND_CONFLICT');
+    return old;
+  }
   if(s.phase!=='OPEN')fail('WRONG_PHASE');
   if(!q(s).options.some(o=>o.id===optionId))fail('INVALID_OPTION',400);
-  if(typeof commandId!=='string'||commandId.length>80||!commandId)fail('INVALID_COMMAND',400);
-  const vote={optionId,commandId,receivedAt:now};s.votes[key]=vote;
+  if(old?.optionId===optionId)return old;
+  // A delayed request from another tab must never overwrite a newer choice.
+  if((previousVoteId??null)!==(old?.commandId??null))fail('STALE_VOTE');
+  const vote={optionId,commandId,receivedAt:now,pointsIfCorrect:pointsIfCorrect(s,now)};
+  s.votes[key]=vote;
   closeIfComplete(s,questionId);
   s.revision++;return vote
 }
 function closeIfComplete(s,questionId){
-  // The final vote and the close are one revision. A temporarily disconnected
-  // participant still counts, so the timer or host can close the round instead.
-  if(s.studio&&s.players.length&&s.players.every(p=>s.votes[questionId+':'+p.id])){
+  // A timed question stays editable even after every human has voted.
+  if(!s.studio||!s.players.length)return;
+  if(s.deadline!==null&&s.players.some(p=>!p.bot))return;
+  if(s.players.every(p=>s.votes[questionId+':'+p.id])){
     s.phase='CLOSED';s.deadline=null;
   }
 }
@@ -75,7 +91,7 @@ function voteForBots(s,now){
   s.players.forEach((player,i)=>{
     if(!player.bot)return;
     const optionId=options[(i+s.index)%options.length].id;
-    s.votes[id+':'+player.id]={optionId,commandId:'bot-'+s.trialTurn+'-'+i,receivedAt:now};
+    s.votes[id+':'+player.id]={optionId,commandId:'bot-'+s.trialTurn+'-'+i,receivedAt:now,pointsIfCorrect:pointsIfCorrect(s,now)};
   });
   closeIfComplete(s,id);
 }
@@ -87,17 +103,22 @@ function resetTrialFrom(s,index){
   s.revealed=s.revealed.filter(id=>!reset.has(id));
   s.voided=s.voided.filter(id=>!reset.has(id));
 }
-const POINTS_PER_CORRECT=100;
-
-export function scores(s){
+function earned(question,vote){
+  // Votes saved before the introduction of the speed bonus keep their value.
+  return vote?.optionId===question.correct?(vote.pointsIfCorrect??100):0;
+}
+export function scores(s,correctCounts){
   const scoringIds=new Set(s.revealed);
   for(const id of s.voided)scoringIds.delete(id);
   const questions=s.bank.questions.filter(question=>scoringIds.has(question.id));
   const rows=s.players.map(({id,name})=>{
-    let score=0;
+    let score=0,correct=0;
     for(const question of questions){
-      if(s.votes[question.id+':'+id]?.optionId===question.correct)score+=POINTS_PER_CORRECT;
+      const points=earned(question,s.votes[question.id+':'+id]);
+      score+=points;
+      if(points)correct++;
     }
+    correctCounts?.set(id,correct);
     return {id,name,score};
   }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
   let rank=0;
@@ -133,6 +154,7 @@ export function command(s,c,now){
       if(c.type==='JUMP')resetTrialFrom(s,index);
     }
     s.index=index;s.phase=immediate?'OPEN':'MEDIA';s.deadline=deadline;s.remaining=null;
+    s.durationMs=deadline===null?null:deadline-now;
     if(immediate&&s.trial)voteForBots(s,now);
     if(s.studio){
       s.breakStartedAt=null;
@@ -178,7 +200,7 @@ export function command(s,c,now){
     case 'OPEN':{
       allowed('MEDIA');
       if(s.studio&&q(s).media?.before&&(!s.currentMediaId||c.currentMediaId!==s.currentMediaId))fail('STALE_MEDIA');
-      s.deadline=openDeadline();s.phase='OPEN';
+      s.deadline=openDeadline();s.durationMs=s.deadline===null?null:s.deadline-now;s.phase='OPEN';
       if(s.studio)s.currentMediaId=null;
       if(s.trial)voteForBots(s,now);
       break
@@ -237,14 +259,16 @@ export function createProjector(s,now){
   const question=q(s);
   const revealed=!!question&&s.revealed.includes(question.id);
   const standings=phase==='STANDINGS'||phase==='FINISHED';
-  const ranking=scores(s);
+  const correctCounts=new Map();
+  const ranking=scores(s,correctCounts);
   const publicRanking=standings?ranking.map(({name,score,rank})=>({name,score,rank})):null;
   const profiles=new Map();
   const counts=new Map();
   let voteCount=0;
   for(const row of ranking){
-    const vote=question?s.votes[question.id+':'+row.id]?.optionId??null:null;
-    profiles.set(row.id,{row,vote});
+    const ballot=question?s.votes[question.id+':'+row.id]:null;
+    const vote=ballot?.optionId??null;
+    profiles.set(row.id,{row,vote,ballot});
     if(vote!==null){
       voteCount++;
       counts.set(vote,(counts.get(vote)??0)+1);
@@ -290,20 +314,21 @@ export function createProjector(s,now){
     }
     const profile=role==='player'?profiles.get(id):undefined;
     if(profile){
-      const {row,vote}=profile;
+      const {row,vote,ballot}=profile;
       if(s.answerPad){
         view.answerPad=true;
         view.question=padQuestion;
       }
       view.ownName=row.name;
       view.ownVote=vote;
+      view.ownVoteId=ballot?.commandId??null;
       view.ownScore=row.score;
       if(phase==='REVEALED'&&revealed){
-        view.ownDelta=!base.result.void&&vote===base.result.correct?POINTS_PER_CORRECT:0;
+        view.ownDelta=base.result.void?0:earned(question,ballot);
       }
       if(standings){
         view.ownRank=row.rank;
-        view.ownCorrect=row.score/POINTS_PER_CORRECT;
+        view.ownCorrect=correctCounts.get(row.id);
       }
     }
     return view;

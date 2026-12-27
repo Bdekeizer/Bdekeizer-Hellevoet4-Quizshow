@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
-from studio_browser import BASE, phase, inspect_projection
+from studio_browser import BASE, close_voting, inspect_projection, phase, score_after, selected
 
 
 def join(phone, name):
@@ -81,23 +81,41 @@ def run():
         for phone in [first, second]:
             check_choices(phone, screen, 1)
         first.tap('[data-option="A"]')
+        selected(first, "A")
         screen.wait_for_function("() => state.voteCount === 1 && state.phase === 'OPEN'")
         first.goto(link)
         phase(first, "OPEN", 1)
-        assert "Antwoord A ontvangen" in first.inner_text("#voteState")
-        assert not first.locator(".answer:enabled").count()
+        selected(first, "A")
         second.tap('[data-option="B"]')
-        phase(screen, "CLOSED", 1)
-        assert screen.evaluate("state.voteCount === 2 && !state.result")
+        selected(second, "B")
+        screen.wait_for_function("() => state.voteCount === 2 && state.phase === 'OPEN'")
+        screen.keyboard.press("p")
+        for page in (screen, first, second):
+            phase(page, "PAUSED", 1)
+            assert not page.locator(".answer:enabled").count()
+        screen.wait_for_selector("#more:enabled")
+        screen.keyboard.press("p")
+        phase(screen, "OPEN", 1)
+        selected(first, "A")
+        selected(second, "B")
+        # A late change after everyone answered replaces the first vote.
+        first.tap('[data-option="B"]')
+        selected(first, "B")
+        close_voting(screen, 1, 2)
+        for phone in (first, second):
+            phase(phone, "CLOSED", 1)
+            assert not phone.locator(".answer:enabled").count()
         screen.click("#advance")
         phase(screen, "REVEALED", 1)
-        for phone, choice in [(first, "A"), (second, "B")]:
+        assert screen.evaluate("""state.result.distribution.every(
+            row => row.count === (row.id === 'B' ? 2 : 0))""")
+        for phone in (first, second):
             phase(phone, "REVEALED", 1)
-            assert phone.evaluate("state.ownVote") == choice
-            assert phone.evaluate("state.ownScore === (state.ownVote === state.result.correct ? 100 : 0)")
+            assert phone.evaluate("state.ownVote") == "B"
+            score_after(phone)
         assert not errors, errors
         browser.close()
-        print("PASS one shared screen, two phones, both join routes, reconnect, two votes and individual results")
+        print("PASS shared screen, both join routes, reconnect, pause, changed vote, two players and timed scores")
 
 
 if __name__ == "__main__":

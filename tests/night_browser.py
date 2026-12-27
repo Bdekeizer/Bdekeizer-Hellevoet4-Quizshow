@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Error as BrowserError, sync_playwright
 
 from one_screen_browser import check_choices, join
-from studio_browser import BASE, inspect_projection, phase
+from studio_browser import BASE, close_voting, inspect_projection, phase, score_after, selected
 from trial_browser import advance
 
 
@@ -88,13 +88,14 @@ def play(screen, first, second, code):
     phase(screen, "OPEN", 1)
     phase(first, "OPEN", 1)
     first.tap('[data-option="A"]')
+    selected(first, "A")
     screen.wait_for_function("() => state.voteCount === 1 && state.phase === 'OPEN'")
     screen.reload()
     first.reload()
     phase(screen, "OPEN", 1)
     phase(first, "OPEN", 1)
     assert screen.evaluate("state.count === 2 && state.voteCount === 1")
-    assert first.evaluate("state.ownVote === 'A'") and not first.locator(".answer:enabled").count()
+    selected(first, "A")
 
     screen.goto(BASE + "/avond")
     screen.click("#resumeNight")
@@ -104,14 +105,19 @@ def play(screen, first, second, code):
     assert screen.evaluate("state.voteCount === 1 && state.count === 2 && !state.trial")
     check_choices(second, screen, 1)
     second.tap('[data-option="B"]')
-    phase(screen, "CLOSED", 1)
-    assert screen.evaluate("state.voteCount === 2 && !state.result")
+    selected(second, "B")
+    screen.wait_for_function("() => state.voteCount === 2 && state.phase === 'OPEN'")
+    first.tap('[data-option="B"]')
+    selected(first, "B")
+    second.tap('[data-option="A"]')
+    selected(second, "A")
+    close_voting(screen, 1, 2)
     advance(screen)
     phase(screen, "REVEALED", 1)
-    for phone, choice in ((first, "A"), (second, "B")):
+    for phone, choice in ((first, "B"), (second, "A")):
         phase(phone, "REVEALED", 1)
         assert phone.evaluate("state.ownVote") == choice
-        assert phone.evaluate("state.ownScore === (state.ownVote === state.result.correct ? 100 : 0)")
+        score_after(phone)
 
 
 def run():

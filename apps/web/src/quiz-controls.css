@@ -54,3 +54,15 @@
   .answer-pad .answer{min-height:65px;font-size:16px;flex-direction:row;align-items:center;justify-content:flex-start;padding:8px}
   .pad-wait{margin:8svh auto}
 }
+
+.vote-state small{display:block;color:#cadbf1;font-size:.9rem;font-weight:550;line-height:1.35;margin-top:4px}
+.answer-pad .vote-state small{font-size:clamp(14px,3.8vw,18px)}
+.play .answer[aria-busy="true"]{border-style:dashed}
+.play .phase-OPEN .answer.selected{outline-color:#fff;box-shadow:inset 0 0 0 2px var(--tag)}
+@media(max-height:700px){
+  .answer-pad .vote-state{margin:8px 0 12px}
+  .answer-pad .vote-state small{font-size:14px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .answer-pad .vote-state small{display:inline;margin-left:10px;font-size:13px}
+}

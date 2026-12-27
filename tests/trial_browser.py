@@ -8,7 +8,7 @@ import os
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as BrowserError, sync_playwright
-from studio_browser import BASE, phase, play_to_end, inspect_projection
+from studio_browser import BASE, close_voting, inspect_projection, phase, play_to_end, score_after, selected
 
 
 def invitation(browser):
@@ -124,17 +124,24 @@ def play_question(page, phone, n, score, replay=False):
     answer = phone.locator("[data-option]:enabled").nth(1 if replay else 0)
     option = answer.get_attribute("data-option")
     answer.tap()
-    phase(page, "CLOSED", n)
-    phase(phone, "CLOSED", n)
-    assert page.evaluate("state.voteCount === 6")
-    assert phone.evaluate("state.ownVote") == option
+    selected(phone, option)
+    page.wait_for_function("() => state.voteCount === 6 && state.phase === 'OPEN'")
     if n == 1:
         page.reload()
         phone.reload()
-        phase(page, "CLOSED", n)
-        phase(phone, "CLOSED", n)
-        assert phone.evaluate("state.ownVote") == option
+        phase(page, "OPEN", n)
+        phase(phone, "OPEN", n)
+        selected(phone, option)
         assert page.evaluate("state.voteCount === 6 && state.trial")
+        # Five bots plus one human still allow corrections until the timer ends.
+        replacement = phone.locator("[data-option]").nth(1)
+        option = replacement.get_attribute("data-option")
+        replacement.tap()
+        selected(phone, option)
+    close_voting(page, n, 6)
+    phase(phone, "CLOSED", n)
+    assert phone.evaluate("state.ownVote") == option
+    assert not phone.locator("[data-option]:enabled").count()
     if n >= 41:
         advance(page)
         phase(page, "OUTCOME", n)
@@ -147,9 +154,8 @@ def play_question(page, phone, n, score, replay=False):
     advance(page)
     phase(page, "REVEALED", n)
     phase(phone, "REVEALED", n)
-    score += 100 if phone.evaluate("state.result.correct") == option else 0
-    assert phone.evaluate("state.ownScore") == score
-    return score
+    assert page.evaluate("state.result.distribution.reduce((total,row) => total + row.count, 0) === 6")
+    return score_after(phone, score)
 
 
 def run():

@@ -8,23 +8,36 @@ const question: PrivateQuestion = {
 };
 const ready = () => open(createQuestion(question), 1000, 30000);
 
-test('correct scores 100 after reveal; wrong and absent zero', () => {
+test('only correct answers earn points after reveal, scaled by the remaining time', () => {
   let s = ready();
-  const a = submitVote(s, 'one', 'demo', 'B', 1002);
-  assert.equal(a.accepted, true); if (!a.accepted) throw Error();
-  s = a.state;
-  const b = submitVote(s, 'two', 'demo', 'A', 1003);
-  assert.equal(b.accepted, true); if (!b.accepted) throw Error();
-  assert.equal(score(b.state, 'one'), 0);
-  s = reveal(close(b.state));
-  assert.deepEqual(['one', 'two', 'absent'].map(id => score(s, id)), [100, 0, 0]);
+  for (const [id, option, time] of [
+    ['first', 'B', 1000], ['wrong', 'A', 1003], ['middle', 'B', 16000], ['last', 'B', 30999]
+  ] as const) {
+    const vote = submitVote(s, id, 'demo', option, time);
+    if (!vote.accepted) assert.fail(vote.code);
+    s = vote.state;
+    assert.equal(score(s, id), 0);
+  }
+  s = reveal(close(s));
+  assert.deepEqual(['first', 'middle', 'last', 'wrong', 'absent'].map(id => score(s, id)), [1000, 750, 500, 0, 0]);
 });
-test('second vote does not overwrite the first', () => {
-  const s = submitVote(ready(), 'one', 'demo', 'B', 1002);
-  if (!s.accepted) throw Error();
-  assert.deepEqual(submitVote(s.state, 'one', 'demo', 'A', 1003), { accepted: false, code: 'ALREADY_VOTED' });
-  assert.equal(s.state.votes.size, 1);
-  assert.equal(score(reveal(close(s.state)), 'one'), 100);
+test('only the final change counts, and repeating a choice keeps its value', () => {
+  const first = submitVote(ready(), 'one', 'demo', 'B', 1002);
+  if (!first.accepted) assert.fail(first.code);
+  const wrong = submitVote(first.state, 'one', 'demo', 'A', 9000);
+  if (!wrong.accepted) assert.fail(wrong.code);
+  assert.equal(first.state.votes.get('one'), 'B');
+  assert.equal(score(reveal(close(wrong.state)), 'one'), 0);
+  const right = submitVote(wrong.state, 'one', 'demo', 'B', 16000);
+  if (!right.accepted) assert.fail(right.code);
+  const same = submitVote(right.state, 'one', 'demo', 'B', 29999);
+  if (!same.accepted) assert.fail(same.code);
+  assert.equal(same.state, right.state);
+  assert.equal(publicView(same.state).voteCount, 1);
+  assert.deepEqual(submitVote(same.state, 'one', 'demo', 'A', 31000), { accepted: false, code: 'LATE' });
+  const closed = close(same.state);
+  assert.deepEqual(submitVote(closed, 'one', 'demo', 'A', 30000), { accepted: false, code: 'WRONG_PHASE' });
+  assert.equal(score(reveal(closed), 'one'), 750);
 });
 test('deadline is exclusive; expire closes exactly once', () => {
   const s = ready();
@@ -35,15 +48,24 @@ test('deadline is exclusive; expire closes exactly once', () => {
   assert.equal(expire(closed, 32000), closed);
 });
 test('pause blocks voting and keeps remaining time', () => {
-  const p = pause(ready(), 11000);
+  const initial = submitVote(ready(), 'one', 'demo', 'A', 2000);
+  if (!initial.accepted) assert.fail(initial.code);
+  const p = pause(initial.state, 11000);
   assert.equal(p.remainingMs, 20000);
   assert.deepEqual(submitVote(p, 'one', 'demo', 'B', 15000), { accepted: false, code: 'WRONG_PHASE' });
-  assert.equal(resume(p, 50000).deadlineMs, 70000);
+  const resumed = resume(p, 50000);
+  assert.equal(resumed.deadlineMs, 70000);
+  const changed = submitVote(resumed, 'one', 'demo', 'B', 55000);
+  if (!changed.accepted) assert.fail(changed.code);
+  assert.equal(score(reveal(close(changed.state)), 'one'), 750);
 });
 test('optional timer stays disabled on pause/resume', () => {
   const s = open(createQuestion(question), 0, null);
   const resumed = resume(pause(s, 123), 500);
   assert.equal(resumed.deadlineMs, null);
+  const late = submitVote(resumed, 'one', 'demo', 'B', 200000);
+  if (!late.accepted) assert.fail(late.code);
+  assert.equal(score(reveal(close(late.state)), 'one'), 1000);
 });
 test('cannot reveal until closed, nor reopen after reveal', () => {
   assert.throws(() => reveal(ready()), /WRONG_PHASE/);
@@ -60,7 +82,7 @@ test('public projection hides answer and explanation until reveal', () => {
   if (!a.accepted) throw Error();
   for (const phase of [createQuestion(question), a.state, pause(a.state, 2000), close(a.state)]) {
     const json = JSON.stringify(publicView(phase));
-    assert.doesNotMatch(json, /correctOptionId|PRIVATE EXPLANATION|secret-player/);
+    assert.doesNotMatch(json, /correctOptionId|PRIVATE EXPLANATION|secret-player|pointsIfCorrect/);
   }
   assert.equal(publicView(reveal(close(a.state))).result?.correctOptionId, 'B');
 });

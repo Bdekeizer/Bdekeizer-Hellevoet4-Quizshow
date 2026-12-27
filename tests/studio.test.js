@@ -10,12 +10,12 @@ for(let n=41;n<=50;n++)bank.questions[n-1].media={before:n+'a.mp4',after:n+'b.mp
 const room=(practice=false)=>createRoom('0000000000',bank,'individual',0,{studio:true,practice});
 const screen=s=>snapshot(s,'display',null,100);
 let sequence=0;
-function send(s,type,extra={}){
+function send(s,type,extra={},now=100){
   return command(s,{type,commandId:String(++sequence),expectedPhase:s.phase,
-    questionId:s.bank.questions[s.index]?.id??null,trialTurn:s.trialTurn,seconds:30,autoOpen:true,...extra},100);
+    questionId:s.bank.questions[s.index]?.id??null,trialTurn:s.trialTurn,seconds:30,autoOpen:true,...extra},now);
 }
 
-test('live Studio uses a safe projection and closes atomically after the last vote',()=>{
+test('untimed live Studio uses a safe projection and closes atomically after the last vote',()=>{
   const s=room();
   assert.throws(()=>send(s,'START'),/NO_PLAYERS/);
   assert.throws(()=>send(s,'JUMP',{ordinal:2}),/PRACTICE_ONLY/);
@@ -26,11 +26,13 @@ test('live Studio uses a safe projection and closes atomically after the last vo
   send(s,'INTRO_DONE',{currentMediaId:screen(s).currentMediaId});
   assert.equal(screen(s).introDone,true);
   join(s,'First','1','private-token');join(s,'Second','2','another-token');
-  send(s,'START');
+  send(s,'START',{seconds:null});
   assert.throws(()=>send(s,'INTRO_DONE'),/WRONG_PHASE/);
   const a={questionId:'q01',commandId:'first',optionId:'B'};
   const b={questionId:'q01',commandId:'second',optionId:'A'};
-  castVote(s,'1',a,120);castVote(s,'1',a,121);
+  castVote(s,'1',{...a,commandId:'initial',optionId:'A'},110);
+  const edit={...a,previousVoteId:'initial'};
+  castVote(s,'1',edit,120);castVote(s,'1',edit,121);
   assert.equal(s.phase,'OPEN');
   send(s,'PAUSE');assert.throws(()=>castVote(s,'2',b,122),/WRONG_PHASE/);
   send(s,'RESUME');
@@ -41,11 +43,31 @@ test('live Studio uses a safe projection and closes atomically after the last vo
   assert.doesNotMatch(JSON.stringify(screen(s)),/"(?:hostAnswer|correct|explanation|result|tokenHash|players)"/);
   assert.equal(snapshot(s,'player','1',150).ownScore,0);
   assert.equal(snapshot(s,'player','1',150).currentMediaId,undefined);
-  send(s,'REVEAL');assert.equal(snapshot(s,'player','1',160).ownScore,100);
+  send(s,'REVEAL');assert.equal(snapshot(s,'player','1',160).ownScore,1000);
   send(s,'BREAK');assert.equal(screen(s).breakStartedAt,100);
   send(s,'NEXT');assert.equal(screen(s).breakStartedAt,null);
   assert.throws(()=>castVote(s,'1',{...a,questionId:'q02'},30100),/WRONG_PHASE/);
   assert.equal(s.phase,'CLOSED');
+});
+
+test('timed Studio accepts changes by every player after the last vote until the deadline',()=>{
+  const s=room();
+  join(s,'First','1','private-token');join(s,'Second','2','another-token');
+  send(s,'START',{seconds:20});
+  const first={questionId:'q01',commandId:'first',optionId:'A'};
+  const second={questionId:'q01',commandId:'second',optionId:'B'};
+  castVote(s,'1',first,1100);castVote(s,'2',second,2100);
+  assert.equal(screen(s).voteCount,2);assert.equal(s.phase,'OPEN');
+  assert.equal(s.deadline,20100);
+  castVote(s,'2',{...second,commandId:'changed-2',previousVoteId:'second',optionId:'C'},5100);
+  castVote(s,'1',{...first,commandId:'changed-1',previousVoteId:'first',optionId:'B'},15100);
+  assert.equal(screen(s).voteCount,2);assert.equal(s.deadline,20100);
+  assert.equal(tick(s,20099),false);assert.equal(tick(s,20100),true);
+  assert.throws(()=>castVote(s,'1',{...first,commandId:'late',previousVoteId:'changed-1'},20101),/WRONG_PHASE/);
+  send(s,'REVEAL',{},20102);
+  assert.equal(snapshot(s,'player','1',20102).ownDelta,625);
+  assert.equal(snapshot(s,'player','2',20102).ownDelta,0);
+  assert.deepEqual(screen(s).result.distribution.map(x=>x.count),[0,1,1,0]);
 });
 
 test('practice is isolated and can jump to all 50 questions without retaining reveals',()=>{
@@ -143,6 +165,8 @@ test('Studio phones get answer buttons while the shared screen presents the ques
     assert.deepEqual(phone().question.options,screen(s).question.options);
     castVote(s,'phone',{questionId:phone().question.id,commandId:String(++sequence),optionId:'B',trialTurn:s.trialTurn},101);
     assert.equal(phone().ownVote,'B');
+    assert.equal(phone().phase,'OPEN');
+    send(s,'CLOSE');
     assert.equal(phone().phase,'CLOSED');
     if(ordinal===41){
       send(s,'OUTCOME');
@@ -153,7 +177,7 @@ test('Studio phones get answer buttons while the shared screen presents the ques
     }
     assert.equal(phone().result,undefined);
     send(s,'REVEAL');
-    assert.equal(phone().ownDelta,100);
+    assert.equal(phone().ownDelta,1000);
   }
   send(s,'BREAK');
   assert.equal(mayRead(s,'player','kamp.mp4'),false);
