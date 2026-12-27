@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker,{QuizRoom} from '../apps/worker/src/index.js';
+import {hostToken} from '../apps/worker/src/security.js';
 import {createRoom} from '../packages/game/engine.js';
 import {demoBank} from '../scripts/demo-bank.mjs';
 import {localEnv} from '../scripts/local-env.mjs';
@@ -17,6 +18,7 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  assert.equal((await req('/api/login',{password:'synthetic-test-secret-not-production'},'',{Origin:'https://evil.example'})).status,403);
  const login=await req('/api/login',{password:'synthetic-test-secret-not-production'});assert.equal(login.status,200);assert.ok(login.cookie);
  const create=await req('/api/host/create',{mode:'individual'},login.cookie);assert.equal(create.status,200);const code=create.data.code,base='/api/room/'+code;
+ assert.match(code,/^[0-9]{10}$/);
  assert.equal((await req('/api/room/0000000000/intro-photos')).status,404);
  const photoAccess=await req(base+'/intro-photos');assert.equal(photoAccess.status,200);assert.ok(Array.isArray(photoAccess.data.photos));
  const players=[];for(let i=0;i<30;i++){const j=await req(base+'/join',{name:'Testspeler '+i});assert.equal(j.status,200);players.push(j.cookie)}
@@ -36,6 +38,43 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  const again=await req(base+'/snapshot',undefined,players[0]);assert.equal(again.data.ownScore,100);assert.equal(again.data.ownVote,correct);assert.equal(again.data.result.correct,correct);
  assert.equal((await req(base+'/results',undefined,players[0])).status,403);
  const csv=await req(base+'/results',undefined,login.cookie);assert.equal(csv.status,200);assert.match(csv.data,/Testspeler 0/);
+});
+
+test('Ten digits preserve leading zeros, retry collisions and scope trial access to the new room',async t=>{
+ const auth='host='+await hostToken(env.HOST_KEY,Date.now());
+ const create=()=>req('/api/host/create',{mode:'individual',studio:true},auth);
+ // First code, same code on the first trial attempt, then a different code.
+ let draws=0;
+ t.mock.method(crypto,'getRandomValues',bytes=>{
+   draws++;
+   bytes.set([0,250,1,2,3,4,5,6,7,8,draws===3?8:249].slice(0,bytes.length));
+   return bytes;
+ });
+ const live=await create();
+ assert.equal(live.data.code,'0123456789');
+ const trial=await req('/api/test/start',{},auth);
+ assert.equal(trial.data.code,'0123456788');
+ assert.equal(draws,3);
+ const display=code=>req('/api/room/'+code+'/snapshot?role=display',undefined,trial.cookie);
+ assert.equal((await display(live.data.code)).status,403);
+ assert.equal((await display(trial.data.code)).data.trial,true);
+ const full=await create();
+ assert.equal(full.status,409);
+ assert.equal(full.data.error,'ROOM_EXISTS');
+ assert.equal(draws,6);
+});
+
+test('Existing ten-character room links still allow joining and reconnecting',async()=>{
+ const code='0ABCDEF123',base='/api/room/'+code;
+ const room=env.ROOM.get(env.ROOM.idFromName(code));
+ const seeded=await room.fetch('https://internal/create',{method:'POST',headers:{'x-role':'host'},
+   body:JSON.stringify({code,mode:'individual',studio:true})});
+ assert.equal(seeded.status,200);
+ assert.equal((await req('/join/'+code)).status,200);
+ const player=await req(base+'/join',{name:'Proef'});
+ assert.equal(player.status,200);
+ assert.equal((await req(base+'/snapshot?role=player',undefined,player.cookie)).data.ownName,'Proef');
+ assert.equal((await req(base+'/snapshot?role=host',undefined,player.cookie)).status,403);
 });
 
 test('private album and stream authorize before bytes, range and host-only intro',async()=>{
@@ -189,6 +228,7 @@ test('Studio preflight checks KV inventory without downloading media; rehearsal 
  assert.equal((await create({practice:true})).status,400);
  assert.equal((await create({studio:'true'})).status,400);
  const practice=await create({studio:true,practice:true});
+ assert.match(practice.data.code,/^[0-9]{10}$/);
  const base='/api/room/'+practice.data.code;
  assert.equal((await req(base+'/join',{name:'Test'})).status,409);
  assert.equal((await req(base+'/intro-photos')).status,403);
@@ -290,6 +330,7 @@ test('A test invitation creates only a new test, with controls scoped to that te
  const trial=await req('/api/test/start',{mode:'team',trial:false},access.cookie);
  const other=await req('/api/test/start',{},access.cookie);
  assert.equal(trial.status,200);
+ assert.match(trial.data.code,/^[0-9]{10}$/);
  const base='/api/room/'+trial.data.code;
  assert.notEqual(other.data.code,trial.data.code);
  assert.equal((await req('/test/'+trial.data.code)).status,200);

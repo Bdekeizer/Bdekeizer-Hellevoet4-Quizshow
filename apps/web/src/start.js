@@ -5,17 +5,22 @@ function matchnight(content){
   }
   app.innerHTML=shell('<section class="hero entry">'+content+'</section>','matchnight');
 }
+// Keep leading zeroes, accept pasted spacing and allow existing A–F codes.
+function roomCode(value){
+  const code=value.replace(/\s/g,'').toUpperCase();
+  return /^[A-F0-9]{10}$/.test(code)?code:'';
+}
 function landing(){
   matchnight('<p class="eyebrow">De grote voetbalkampquiz</p>'+
     '<h1>Quiz<span class="accent">show</span></h1><p class="subtext">50 vragen. Vier rondes. Eén kampioen.</p>'+
     '<div id="previous"></div><form class="form" id="joinForm"><label for="code">Spelcode van het tv-scherm</label>'+
-    '<div class="code-row"><input id="code" maxlength="10" inputmode="text" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="10 tekens" required>'+
+    '<div class="code-row"><input id="code" maxlength="20" inputmode="numeric" enterkeyhint="go" autocomplete="off" spellcheck="false" placeholder="10 cijfers" required>'+
     '<button class="primary">Doe mee <span aria-hidden="true">→</span></button></div></form>'+
     '<a class="small" href="/host">Quizmaster inloggen</a>');
   document.querySelector('#joinForm').onsubmit=e=>{
     e.preventDefault();
-    const code=document.querySelector('#code').value.trim().toUpperCase();
-    if(!/^[A-F0-9]{10}$/.test(code))return showToast('Voer de tien tekens van het tv-scherm in.');
+    const code=roomCode(document.querySelector('#code').value);
+    if(!code)return showToast('Vul de 10 cijfers van het grote scherm in.');
     location.href='/join/'+code;
   };
   const code=savedRoom('player');

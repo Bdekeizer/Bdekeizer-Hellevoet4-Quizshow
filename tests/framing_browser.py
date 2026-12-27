@@ -73,21 +73,39 @@ def check_layout(page, stage):
     assert not problems, (page.viewport_size, stage, problems)
 
 
+def reveal_controls(page):
+    rect = page.locator("#videoSlot video").bounding_box()
+    x, y = rect["x"]+rect["width"]/2, rect["y"]+rect["height"]/2
+    if page.viewport_size["width"] < 600:
+        page.touchscreen.tap(x, y)
+    else:
+        page.mouse.move(x-12, y)
+        page.mouse.move(x, y)
+    page.wait_for_function("""() => {
+        const bar = document.querySelector('.film-controls');
+        return getComputedStyle(bar).opacity === '1' && getComputedStyle(bar).pointerEvents === 'auto'
+            && bar.querySelector('.video-clock').textContent.includes(' / ');
+    }""")
+
+
 def check_focus(page):
-    """The playing film fills a mirrored screen. It must remain escapable."""
+    """Fill the mirror from frame one. Only deliberate input should show controls."""
     page.wait_for_selector("#videoSlot.clip-focus")
     page.wait_for_function("""() => {
         const video = document.querySelector('#videoSlot video').getBoundingClientRect();
         const viewer = document.querySelector('#videoSlot').getBoundingClientRect();
-        const actions = document.querySelector('.video-actions').getBoundingClientRect();
         if (viewer.width !== innerWidth || viewer.height !== innerHeight) return false;
-        if (video.bottom > actions.top + 1 || actions.bottom > innerHeight + 1) return false;
-        return innerWidth <= 600 ? video.width >= innerWidth - 18 :
-            video.width >= innerWidth * .75 || video.height >= innerHeight * .75;
+        return video.width >= innerWidth - 2 || video.height >= innerHeight - 2;
     }""")
     assert not page.is_visible("#studioBar") and not page.is_visible("#questionText")
-    for selector in ("#clipPlay", "#replay", "#clipZoom"):
+    assert page.evaluate("""() => {
+        const bar = document.querySelector('.film-controls');
+        return getComputedStyle(bar).opacity==='0' && getComputedStyle(bar).pointerEvents==='none';
+    }""")
+    reveal_controls(page)
+    for selector in ("#clipPlay", "#replay", "#clipBack"):
         assert page.is_visible(selector)
+    page.wait_for_function("() => getComputedStyle(document.querySelector('.film-controls')).opacity === '0'")
     page.keyboard.press("Escape")
     page.wait_for_selector(".clip-focus", state="detached")
     assert page.is_visible("#studioBar") and not page.locator("dialog[open]").count()
@@ -114,6 +132,7 @@ def check_edges(page, time, ratio):
 
 def check_zoom(page):
     """Video and all three controls must be above the fixed Studio toolbar."""
+    reveal_controls(page)
     page.click("#clipZoom")
     page.wait_for_selector(".clip-large #clipZoom[aria-expanded=true]")
     page.wait_for_function("""() => {
@@ -124,6 +143,7 @@ def check_zoom(page):
             && v.width > 0 && v.height > 0
             && (Math.abs(f.width-v.width)<2 || Math.abs(f.height-v.height)<2);
     }""")
+    reveal_controls(page)
     for selector in (".clip-frame video", "#clipPlay", "#replay", "#clipZoom"):
         assert page.locator(selector).evaluate("""el => {
             const r = el.getBoundingClientRect();
@@ -147,6 +167,7 @@ def rehearse(page, n):
     assert page.evaluate("!document.querySelector('#videoSlot video').controls")
     check_focus(page)
     check_layout(page, "MEDIA")
+    reveal_controls(page)
     page.click("#clipPlay")
     page.wait_for_function("() => document.querySelector('#videoSlot video').paused")
     width, wider = SHOTS[n]
@@ -174,6 +195,7 @@ def rehearse(page, n):
         const result = document.querySelector('#response').getBoundingClientRect();
         return result.top >= 0 && result.bottom <= document.querySelector('#studioBar').getBoundingClientRect().top+1;
     }""")
+    reveal_controls(page)
     page.click("#replay")
     page.wait_for_function("""() => {
         const v = document.querySelector('#videoSlot video');
@@ -196,13 +218,16 @@ def check_hd(page, clips, hd):
         const rect = video.getBoundingClientRect();
         return video.videoWidth === 1920 && Math.abs(rect.width/rect.height - 16/9)<.01 &&
           (innerWidth <= 600 ? rect.width >= innerWidth - 18 :
-            Math.abs(rect.height / innerHeight - .78)<.01);
+            Math.abs(rect.height / innerHeight - 1)<.01);
     }""")
+    reveal_controls(page)
     page.click("#clipPlay")
     page.wait_for_selector("#studioBar")
     assert page.evaluate("document.querySelector('#videoSlot video').paused")
+    reveal_controls(page)
     page.click("#clipPlay")
     page.wait_for_selector("#videoSlot.clip-focus")
+    reveal_controls(page)
     page.click("#clipBack")
     page.wait_for_selector("#studioBar")
     assert page.evaluate("!document.querySelector('#videoSlot video').paused")

@@ -2,6 +2,7 @@
 export function mayRead(s, role, name) {
   if (!['player','host','display'].includes(role)) return false;
   if (/^team(?:[0-9]|1[0-4])\.webp$/.test(name)) return true;
+  if (s.answerPad && role==='player') return false;
   if (name==='intro.mp4') return role!=='player' && s.phase==='LOBBY';
   if (name==='kamp.mp4') return ['BREAK','FINISHED'].includes(s.phase);
   const clip=s.bank.questions[s.index]?.media;

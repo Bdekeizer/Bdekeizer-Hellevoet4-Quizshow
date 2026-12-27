@@ -63,12 +63,16 @@ function practiceLobby(){
     '<h1>Hellevoet 4<br><em>Quizshow</em></h1><p>Oefen zonder deelnemers. Kies via Meer direct een vraag.</p></div>'+
     show.photo(1)+'<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar oefenen</button></div></section>';
 }
+function displayCode(code){
+  return esc(code.slice(0,5))+'<span class="code-half">'+esc(code.slice(5))+'</span>';
+}
 function lobby(){
   if(state.practice)return practiceLobby();
 
-  return '<section class="lobby-display"><div class="invite"><p class="eyebrow">Scan & speel mee</p>'+
+  return '<section class="lobby-display"><div class="invite"><p class="eyebrow">Scan de QR-code en speel mee</p>'+
     '<h1>Hellevoet 4<br><em>Quizshow</em></h1><p class="metric" id="count"></p>'+
-    '<p class="game-code">Spelcode <strong>'+room+'</strong></p><div class="small muted">'+esc(location.host)+'</div>'+
+    '<p class="join-address">Of ga naar <b>'+esc(location.host)+'</b></p>'+
+    '<p class="game-code">Spelcode <strong>'+displayCode(room)+'</strong></p>'+
     '<div class="lobby-team">'+show.photo(0)+show.photo(1)+'</div></div>'+
     '<div class="qr"><img alt="Scan de QR-code om mee te doen" src="/api/room/'+room+'/qr"></div></section>'+
     '<div id="introLayer" hidden><div id="videoSlot" hidden></div><button id="endIntro">Terug naar QR</button></div>'+(studio.active?'':show.tools());
@@ -110,7 +114,21 @@ function voteStatus(){
     phase==='PAUSED'?'De timer is gepauzeerd':phase==='OUTCOME'?'Bekijk de afloop':'Antwoordtijd voorbij';
   return state.result?'':'<div id="voteState" class="vote-state '+(phase==='OPEN'&&!state.ownVote?'ready':state.ownVote?'voted':'waiting-state')+'" role="status">'+esc(message)+'</div>';
 }
+function answerPad(){
+  const watching=state.phase==='MEDIA'||state.phase==='OUTCOME';
+  const cue=state.phase==='OUTCOME'?'De VAR laat de afloop zien.':'De antwoordknoppen verschijnen vanzelf.';
+  const body=watching?
+    '<div class="pad-wait" role="status"><h2>Kijk naar het grote scherm</h2><p>'+cue+'</p></div>':
+    answerInfo()+voteStatus()+options(true);
+  app.innerHTML=shell('<section class="question-view phase-'+state.phase+'">'+
+    '<div id="matchHead">'+questionHeader()+'</div>'+body+
+    '<footer class="pad-player"><bdi>'+esc(state.ownName)+'</bdi><strong>'+state.ownScore+' pt</strong></footer></section>',
+    'play in-game answer-pad',status());
+  if(!watching)castButtons();
+  window.scrollTo(0,0);
+}
 function questionView(tv){
+  if(!tv&&state.answerPad)return answerPad();
   const q=state.question,phase=state.phase,m=q.media;
   const isOutcome=phase==='OUTCOME'||phase==='REVEALED';
   const watching=phase==='MEDIA'||phase==='OUTCOME';
@@ -127,11 +145,12 @@ function questionView(tv){
       (tv?'display':'play')+' in-game',(tv?fullScreen():'')+status());
     view=document.querySelector('.question-view');view.dataset.key=key;view.dataset.clip=state.currentMediaId||'';
     show.bindTools();
+    if(file&&watching)view.classList.add('watching');
     if(file)show.mount(file,tv&&watching&&!state.outcomePlayed);
     window.scrollTo(0,0);
   }
   view.className='question-view phase-'+phase+(file?' with-clip':' with-photo')+(file&&watching?' watching':'');
-  document.querySelector('#matchHead').innerHTML=questionHeader()+fixture()+(tv?'':answerInfo()+voteStatus());
+  document.querySelector('#matchHead').innerHTML=questionHeader()+(watching?'':fixture())+(tv?'':answerInfo()+voteStatus());
   if(!tv&&(phase==='REVEALED'||phase==='OPEN')&&!state.ownVote)window.scrollTo(0,0);
   const picture=document.querySelector('#picture');
   if(!file){
@@ -142,7 +161,7 @@ function questionView(tv){
     }
   }
   const compactPhone=!tv&&file&&!watching;
-  const message=phase==='OUTCOME'?'Bekijk de afloop.':q.prompt;
+  const message=phase==='OUTCOME'?'Bekijk de afloop.':watching?'Let goed op de details.':q.prompt;
   document.querySelector('#questionText').innerHTML='<div class="question">'+esc(message)+'</div>'+
     (compactPhone?'<button class="mini clip-toggle" aria-expanded="false">Bekijk '+(q.round===4?(isOutcome?'de afloop':'de aanloop'):'het fragment')+'</button>':'')+
     (file&&watching?'':options(!tv));
@@ -165,13 +184,14 @@ function renderAudience(tv){
   let html;
   if(phase==='LOBBY'){
     html=tv?lobby():'<section class="hero waiting">'+show.photo(0)+
-      '<p class="eyebrow">'+(state.trial?'Testavond · ':'')+'Je bent binnen</p><h1>'+esc(state.ownName)+'</h1><p>Wacht tot de quizmaster begint.</p></section>';
+      '<p class="eyebrow">'+(state.trial?'Testavond · ':'')+'Je bent binnen</p><h1>'+esc(state.ownName)+'</h1><p>'+
+      (state.answerPad?'Lees de vraag op het grote scherm. Tik hier op je antwoord.':'Wacht tot de quizmaster begint.')+'</p></section>';
   }else if(phase==='BREAK')html=intermission();
   else html=scoreView(tv);
   app.innerHTML=shell(html,tv?'display':'play',(tv?fullScreen():'')+status());
   if(phase==='LOBBY')photoRain(room);
   if(phase==='FINISHED'||phase==='STANDINGS')startBoard(tv);
-  if(['FINISHED','BREAK'].includes(phase))show.mount('kamp.mp4',!show.reduceMotion());
+  if(!state.answerPad&&['FINISHED','BREAK'].includes(phase))show.mount('kamp.mp4',!show.reduceMotion());
   show.bindTools();window.scrollTo(0,0);
 }
 function render(){

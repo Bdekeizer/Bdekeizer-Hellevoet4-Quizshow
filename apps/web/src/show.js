@@ -85,7 +85,10 @@ const show = (() => {
       if(e.name==='NotAllowedError'&&item.name==='intro.mp4'){
         item.unlock.hidden=false;
         report('Start de intro op de tv om geluid toe te staan.');
-      }else report('Druk op afspelen op dit scherm.');
+      }else{
+        item.controls.required(true);
+        report('Druk op afspelen op dit scherm.');
+      }
     }
   }
   function mount(name,autoplay=false,preferOnline=false){
@@ -101,7 +104,7 @@ const show = (() => {
     const objectURL=reuse?queued.objectURL:file?URL.createObjectURL(file):null;
     if(reuse)queued=null;
     else cancelPreload();
-    v.className='video';v.controls=true;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
+    v.className='video';v.controls=false;v.playsInline=true;v.preload=role==='play'?'metadata':'auto';
     v.muted=name!=='intro.mp4';
     v.loop=name==='kamp.mp4'&&!reduceMotion();
     v.setAttribute('aria-label',name==='intro.mp4'?'Don en Ad':name==='kamp.mp4'?'Kampfilm':name.endsWith('b.mp4')?'VAR-afloop':name.endsWith('a.mp4')?'VAR-aanloop':'Kijkfragment');
@@ -115,23 +118,36 @@ const show = (() => {
     item.unlock=unlock;
     const shot=framing.create(name,v);
     stage.replaceChildren(shot?.frame||v,footer,unlock);
-    if(shot||(role==='display'&&stage.closest('.question-view'))){
+    const skip=stage.closest('#introLayer')?.querySelector('#endIntro');
+    const playButton=document.createElement('button');
+    playButton.type='button';playButton.className='mini';playButton.id='clipPlay';
+    footer.insertBefore(playButton,element('replay'));
+    if(skip){skip.classList.add('mini');footer.append(skip)}
+    item.controls=videoControls.attach({
+      video:v,stage,bar:footer,playButton,replayButton:element('replay'),
+      play:()=>play(),replay:()=>studio.active?studio.replay():play(true)
+    });
+    item.dispose=()=>{
+      item.controls.dispose();
+      if(skip)stage.after(skip);
+      shot?.dispose();
+      item.disposeFocus?.();
+    };
+    const presenter=role==='display'&&!!stage.closest('.question-view');
+    if(shot||presenter){
       stage.classList.add('clip-player');
-      v.controls=false;
-      const playButton=document.createElement('button'),zoom=document.createElement('button');
-      const back=document.createElement('button');
+      const zoom=document.createElement('button'),back=document.createElement('button');
       back.type='button';back.id='clipBack';back.textContent='Terug';back.className='mini';back.hidden=true;
-      for(const button of [playButton,zoom]){button.type='button';button.className='mini'}
-      playButton.id='clipPlay';playButton.textContent='Afspelen';
-      zoom.id='clipZoom';zoom.textContent='Vergroot';zoom.setAttribute('aria-expanded','false');
-      footer.insertBefore(playButton,element('replay'));footer.append(zoom,back);
+      zoom.type='button';zoom.className='mini';zoom.id='clipZoom';zoom.textContent='Vergroot';
+      zoom.setAttribute('aria-expanded','false');
+      footer.append(zoom,back);
       let dismissed=false,viewPhase=state?.phase;
       function mode(value){
         const large=value==='large',focus=value==='focus';
         stage.classList.toggle('clip-large',large);
         stage.classList.toggle('clip-focus',focus);
         document.body.classList.toggle('cinema',large||focus);
-        back.hidden=!focus;
+        back.hidden=!focus;zoom.hidden=focus;
         zoom.textContent=large?'Verklein':'Vergroot';
         zoom.setAttribute('aria-expanded',String(large));
       }
@@ -155,25 +171,28 @@ const show = (() => {
       window.addEventListener('keydown',escape,true);
       zoom.onclick=()=>stage.classList.contains('clip-large')?shrink():mode('large');
       back.onclick=shrink;
-      on('playing',()=>{
-        if(!dismissed&&role==='display'&&stage.closest('.watching')&&
-           !studio.extended()&&!stage.classList.contains('clip-large'))mode('focus');
-      });
-      on('waiting',stopFocus);
-      playButton.onclick=()=>v.paused ? play() : v.pause();
-      on('play',()=>{playButton.textContent='Pauze'});
-      on('pause',()=>{playButton.textContent='Afspelen';dismissed=false;stopFocus()});
+      function focusClip(){
+        if(!dismissed&&presenter&&stage.closest('.watching')&&!studio.extended()&&
+           !stage.classList.contains('clip-large'))mode('focus');
+      }
+      // Reserve the whole screen before decoding the first frame, also during buffering.
+      if(autoplay)focusClip();
+      on('playing',focusClip);
+      on('pause',()=>{dismissed=false;stopFocus()});
       on('ended',()=>mode('normal'));
-      on('error',()=>{mode('normal');element('mediaStatus').classList.add('clip-error')});
-      item.dispose=()=>{
+      on('error',()=>mode('normal'));
+      item.disposeFocus=()=>{
         window.removeEventListener('keydown',escape,true);
-        shot?.dispose();mode('normal');
+        mode('normal');
       };
     }
-    element('replay').onclick=()=>studio.active?studio.replay():play(true);
+    if(stage.matches('.clip-focus,#introLayer #videoSlot')){
+      stage.tabIndex=-1;
+      stage.focus({preventScroll:true});
+    }
     function on(type,action){v.addEventListener(type,()=>{if(current===item)action()})}
-    on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar · '+Math.ceil(v.duration)+' sec')});
-    on('playing',()=>{unlock.hidden=true;report('Speelt af')});
+    on('loadedmetadata',()=>{if(unlock.hidden)report('Klaar')});
+    on('playing',()=>{unlock.hidden=true;item.controls.required(false);report('Speelt af')});
     on('waiting',()=>report('Beeld laden…'));
     on('pause',()=>{if(!v.ended&&!item.failed)report('Gepauzeerd')});
     on('ended',()=>{
@@ -186,6 +205,7 @@ const show = (() => {
       if(file)return mount(name,autoplay,true);
       if(role==='display'&&!preferOnline&&/^[45]\d[ab]/.test(name))return mount('s-'+name,autoplay,true);
       unlock.hidden=true;item.failed=true;report('Laden mislukt. Probeer opnieuw.');
+      element('mediaStatus').classList.add('clip-error');
       element('replay').textContent='Opnieuw laden';
     });
     if(!reuse)v.src=item.objectURL||url(clipVariant(name));

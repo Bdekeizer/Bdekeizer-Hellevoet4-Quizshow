@@ -1,0 +1,13 @@
+/* Opacity keeps keyboard navigation available without showing chrome on load. */
+.film-player .film-controls{
+  opacity:0;pointer-events:none;transition:opacity 140ms ease-out;
+}
+.film-player:is(.controls-active,.controls-required) .film-controls,
+.film-player .film-controls:has(:focus-visible){
+  opacity:1;pointer-events:auto;
+}
+.film-player:not(.controls-active,.controls-required) video{cursor:none}
+.video-clock{white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.015em}
+@media(prefers-reduced-motion:reduce){
+  .film-player .film-controls{transition:none}
+}

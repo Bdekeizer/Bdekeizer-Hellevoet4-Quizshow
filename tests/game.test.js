@@ -21,6 +21,35 @@ test('room locks join after start and validates names',()=>{const s=init();asser
 test('QR generator real matrix with quiet zone',()=>{const svg=qrSvg('https://hellevoet4-quizshow.hello-coin-app.workers.dev/join/ABCD123456');assert.match(svg,/viewBox="0 0 [0-9]+ [0-9]+"/);assert.match(svg,/M4 4h1v1h-1z/);assert.ok(svg.length>1000)});
 
 import {mayRead,mediaResponse} from '../apps/worker/src/media.js';
+test('all VAR clips withhold the question and choices until OPEN, including on reconnect',()=>{
+ const s=createRoom('VAR',structuredClone(bank),'individual',0);
+ join(s,'Player','p','hash');
+ for(let n=41;n<=50;n++){
+   s.index=n-1;s.phase='MEDIA';
+   const q=s.bank.questions[s.index];
+   q.media={before:n+'a.mp4',after:n+'b.mp4'};
+   q.fixture='Fixture '+n;
+   const views=createProjector(structuredClone(s),0);
+   for(const v of [views('display'),views('player','p')]){
+     assert.deepEqual(v.question,{id:q.id,ordinal:n,round:4,media:{before:q.media.before},options:[]});
+     assert.equal(v.result,undefined);
+     assert.equal(v.hostAnswer,undefined);
+   }
+   const host=views('host');
+   assert.equal(host.question.prompt,q.prompt);
+   assert.deepEqual(host.question.options,q.options);
+   assert.equal(host.question.fixture,q.fixture);
+   cmd(s,'OPEN',0,{seconds:30});
+   for(const role of ['display','player']){
+     const v=snapshot(s,role,'p',1);
+     assert.equal(v.question.prompt,q.prompt);
+     assert.equal(v.question.fixture,q.fixture);
+     assert.deepEqual(v.question.options,q.options);
+     assert.equal(v.question.media.after,undefined);
+     assert.equal(v.result,undefined);
+   }
+ }
+});
 test('VAR separates run-up, outcome and correct option, including after reconnect',()=>{
  const s=init();s.index=40;s.phase='MEDIA';
  const q=s.bank.questions[s.index];q.media={before:'41a.mp4',after:'41b.mp4'};
@@ -50,7 +79,7 @@ test('VAR separates run-up, outcome and correct option, including after reconnec
 test('observation first, details and choices only after opening',()=>{
  const s=init();s.index=5;s.phase='MEDIA';const q=s.bank.questions[s.index];q.media={before:'video1.mp4'};
  const first=snapshot(s,'player',null,0).question;
- assert.notEqual(first.prompt,q.prompt);assert.deepEqual(first.options,[]);
+ assert.equal(first.prompt,undefined);assert.deepEqual(first.options,[]);
  assert.equal(mayRead(s,'player','video1.mp4'),true);
  assert.equal(mayRead(s,'player','video2.mp4'),false);
  cmd(s,'OPEN',0,{seconds:30});assert.deepEqual(snapshot(s,'player',null,1).question.options,q.options);

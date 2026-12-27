@@ -12,7 +12,7 @@ const screen=s=>snapshot(s,'display',null,100);
 let sequence=0;
 function send(s,type,extra={}){
   return command(s,{type,commandId:String(++sequence),expectedPhase:s.phase,
-    questionId:bank.questions[s.index]?.id??null,seconds:30,autoOpen:true,...extra},100);
+    questionId:s.bank.questions[s.index]?.id??null,trialTurn:s.trialTurn,seconds:30,autoOpen:true,...extra},100);
 }
 
 test('live Studio uses a safe projection and closes atomically after the last vote',()=>{
@@ -113,4 +113,59 @@ test('Studio viewing is bound to the exact playback, even on repeat and reconnec
   send(restored,'JUMP',{ordinal:41});
   assert.equal(screen(restored).result,undefined);
   assert.equal(mayRead(restored,'display','41b.mp4'),false);
+});
+
+test('Studio phones get answer buttons while the shared screen presents the question and videos',()=>{
+  const s=createRoom('0000012345',bank,'individual',0,{studio:true,trial:true});
+  join(s,'Speler','phone','private-token');
+  const phone=()=>snapshot(s,'player','phone',100);
+  assert.equal(phone().answerPad,true);
+  assert.equal(mayRead(s,'player','team0.webp'),true);
+  send(s,'START');
+  assert.equal(screen(s).question.prompt,bank.questions[0].prompt);
+  assert.deepEqual(phone().question,{id:'q01',ordinal:1,round:1,options:screen(s).question.options});
+  assert.equal(phone().result,undefined);
+  assert.equal(phone().studio,undefined);
+  for(const ordinal of [6,41]){
+    send(s,'JUMP',{ordinal});
+    const clip=screen(s).question.media.before;
+    assert.equal(mayRead(s,'display',clip),true);
+    assert.equal(mayRead(s,'player',clip),false);
+    assert.equal(mayRead(s,'player','s-41a.mp4'),false);
+    assert.deepEqual(screen(s).question.options,[]);
+    assert.equal(screen(s).question.prompt,undefined);
+    assert.deepEqual(phone().question.options,[]);
+    assert.equal(phone().question.media,undefined);
+    assert.equal(phone().question.prompt,undefined);
+    send(s,'OPEN',{currentMediaId:s.currentMediaId});
+    assert.equal(screen(s).question.prompt,bank.questions[ordinal-1].prompt);
+    assert.deepEqual(screen(s).question.options,bank.questions[ordinal-1].options);
+    assert.deepEqual(phone().question.options,screen(s).question.options);
+    castVote(s,'phone',{questionId:phone().question.id,commandId:String(++sequence),optionId:'B',trialTurn:s.trialTurn},101);
+    assert.equal(phone().ownVote,'B');
+    assert.equal(phone().phase,'CLOSED');
+    if(ordinal===41){
+      send(s,'OUTCOME');
+      assert.deepEqual(phone().question.options,[]);
+      assert.equal(mayRead(s,'player','s-41b.mp4'),false);
+      assert.equal(mayRead(s,'display','41b.mp4'),true);
+      send(s,'OUTCOME_PLAYED',{outcomeId:s.outcomeId});
+    }
+    assert.equal(phone().result,undefined);
+    send(s,'REVEAL');
+    assert.equal(phone().ownDelta,100);
+  }
+  send(s,'BREAK');
+  assert.equal(mayRead(s,'player','kamp.mp4'),false);
+  assert.equal(mayRead(s,'display','kamp.mp4'),true);
+});
+
+test('older Studio rooms still deliver the original question to an existing player',()=>{
+  const s=room();
+  delete s.answerPad;
+  join(s,'Speler','phone','private-token');
+  send(s,'START');
+  const view=snapshot(s,'player','phone',100);
+  assert.equal(view.answerPad,undefined);
+  assert.deepEqual(view.question,screen(s).question);
 });
