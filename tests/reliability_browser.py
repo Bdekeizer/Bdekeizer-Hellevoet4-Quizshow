@@ -7,6 +7,7 @@ import re
 import uuid
 
 from playwright.sync_api import sync_playwright
+from studio_browser import phase, score_after, selected
 
 
 BASE = os.getenv("BASE_URL", "http://127.0.0.1:8787").rstrip("/")
@@ -81,7 +82,7 @@ def check_board(tv, ranking):
             return {
                 name: row.querySelector('.rank-name bdi').textContent,
                 rank: parseInt(row.querySelector('.rank-number').textContent, 10),
-                score: parseInt(row.querySelector('.points').textContent, 10)
+                score: Number(row.querySelector('.points').textContent.replace(/[^0-9]/g, ''))
             };
         })""")
         assert rows, "Empty TV page"
@@ -139,11 +140,14 @@ def run():
         state = request(host, api + "/snapshot?role=host")
         correct = state["hostAnswer"]["id"]
         wrong = next(o["id"] for o in state["question"]["options"] if o["id"] != correct)
+        phone.tap(f'[data-option="{correct}"]')
+        selected(phone, correct)
         with phone.expect_response(BASE + api + "/vote") as vote:
             phone.tap(f'[data-option="{wrong}"]')
         assert vote.value.ok
-        phone.wait_for_selector(f'[data-option="{wrong}"].selected:disabled')
+        selected(phone, wrong)
         assert request(phone, api + "/snapshot")["ownVote"] == wrong
+        assert request(host, api + "/snapshot?role=host")["voteCount"] == 1
         request(winner, api + "/vote", {
             "questionId": state["question"]["id"], "optionId": correct, "commandId": str(uuid.uuid4()),
         })
@@ -152,16 +156,36 @@ def run():
         feedback = phone.inner_text(".play .answer-info.miss")
         assert "+0 pt" in feedback and correct in feedback
         assert request(phone, api + "/snapshot")["ownDelta"] == 0
-        assert request(winner, api + "/snapshot")["ownDelta"] == 100
+        assert request(winner, api + "/snapshot")["ownDelta"] == 1000
         host.click("[data-command=STANDINGS]")
         phone.wait_for_selector(".own-summary")
         phone.wait_for_selector('.rank[aria-current="true"]')
         standings = request(phone, api + "/snapshot")
         assert standings["ownRank"] == 2 and standings["ownScore"] == 0
         ranking = standings["ranking"]
-        assert len(ranking) == 25 and ranking[0] == {"name": "Team 01", "rank": 1, "score": 100}
+        assert len(ranking) == 25 and ranking[0] == {"name": "Team 01", "rank": 1, "score": 1000}
         assert all(p["rank"] == 2 and p["score"] == 0 for p in ranking[1:])
         check_board(tv, ranking)
+
+        # A timed question guarantees a correct, revised answer even when the
+        # first options of the local bank are all wrong in the other tests.
+        host.select_option("#duration", "15")
+        host.click("[data-command=NEXT]")
+        host.click("[data-command=OPEN]")
+        phase(phone, "OPEN", 2)
+        state = request(host, api + "/snapshot?role=host")
+        assert state["deadline"] > state["serverNow"]
+        correct = state["hostAnswer"]["id"]
+        wrong = next(o["id"] for o in state["question"]["options"] if o["id"] != correct)
+        phone.tap(f'[data-option="{wrong}"]')
+        selected(phone, wrong)
+        phone.tap(f'[data-option="{correct}"]')
+        selected(phone, correct)
+        host.click("[data-command=CLOSE]")
+        host.click("[data-command=REVEAL]")
+        phase(phone, "REVEALED", 2)
+        assert phone.evaluate("state.ownVote === state.result.correct && state.voteCount === 1")
+        score_after(phone)
 
         host.click("#logout")
         host.wait_for_selector("#pw")

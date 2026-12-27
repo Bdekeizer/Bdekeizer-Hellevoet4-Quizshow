@@ -29,6 +29,44 @@ def phase(page, expected, ordinal=None):
         assert page.evaluate("!state.result")
 
 
+def selected(page, option):
+    """Wait for the vote receipt and for every other choice to be usable again."""
+    page.wait_for_function("""option => {
+        const buttons = [...document.querySelectorAll('button[data-option]')];
+        return state.phase === 'OPEN' && state.ownVote === option
+            && buttons.length === state.question.options.length && buttons.length > 1
+            && buttons.every(b => b.dataset.option === option
+                ? b.getAttribute('aria-pressed') === 'true'
+                : !b.disabled && b.getAttribute('aria-pressed') !== 'true');
+    }""", arg=option)
+
+
+def close_voting(screen, ordinal, players):
+    """Timed rounds with human players stay open even when all votes are in."""
+    screen.wait_for_function("n => state.voteCount === n", arg=players)
+    assert screen.evaluate("state.phase === 'OPEN' && state.deadline > state.serverNow && state.count === state.voteCount")
+    screen.click("#more")
+    screen.click("#earlyClose")
+    phase(screen, "CLOSED", ordinal)
+    assert screen.evaluate("state.voteCount") == players
+
+
+def score_after(page, previous=0, *, timed=True):
+    """The server knows the receipt time. Check its award and cumulative total."""
+    correct, delta, total = page.evaluate("""() => [
+        state.ownVote === state.result.correct, state.ownDelta, state.ownScore
+    ]""")
+    assert type(delta) is int
+    if not correct:
+        assert delta == 0
+    elif timed:
+        assert 500 <= delta <= 1000
+    else:
+        assert delta == 1000
+    assert total == previous + delta
+    return total
+
+
 def check_film(page, name):
     """Inspect the first playing frames without moving the pointer."""
     page.wait_for_function("""name => {
@@ -165,6 +203,10 @@ def run():
         phone.tap("#nameForm button")
         phone.wait_for_selector(".waiting")
         host.wait_for_function("() => state.count === 1")
+        # Exercise automatic closing without a timer throughout the full show.
+        host.click("#more")
+        host.select_option("#stageDuration", "0")
+        host.click("#dismiss")
 
         actions = 0
 
@@ -210,6 +252,7 @@ def run():
 
             phase(host, "OPEN", n)
             phase(phone, "OPEN", n)
+            assert host.evaluate("state.deadline === null")
             inspect_projection(host)
             assert host.locator(".question").is_visible() and host.inner_text(".question").strip()
             assert not host.locator("#videoSlot.clip-focus").count()
@@ -264,8 +307,7 @@ def run():
             if n == 1:
                 host.wait_for_timeout(380)
                 assert events.count("REVEAL") == 1 and "NEXT" not in events
-            score += 100 if phone.evaluate("state.result.correct") == voted else 0
-            assert phone.evaluate("state.ownScore") == score
+            score = score_after(phone, score, timed=False)
             if n == 30:
                 advance()
                 phase(host, "STANDINGS", n)

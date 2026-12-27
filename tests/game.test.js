@@ -6,16 +6,96 @@ const bank={version:'demo',questions:Array.from({length:50},(_,i)=>({id:'q'+Stri
 const init=()=>createRoom('DEMO',bank,'individual',0);
 let id=0;
 function cmd(s,type,now=0,extra={}){return command(s,{type,commandId:String(++id),expectedPhase:s.phase,questionId:s.bank.questions[s.index]?.id??null,...extra},now)}
-function vote(s,p,opt='B',now=1,commandId='vote'){return castVote(s,p,{questionId:s.bank.questions[s.index].id,optionId:opt,commandId},now)}
+function vote(s,p,opt='B',now=1,commandId='vote',previousVoteId){return castVote(s,p,{questionId:s.bank.questions[s.index].id,optionId:opt,commandId,previousVoteId},now)}
 test('validates 50 questions / rounds',()=>assert.deepEqual(validateBank(bank),[10,20,10,10]));
 test('30 participants x 50 questions, duplicate votes and deterministic scoring',()=>{
  const s=init();for(let i=0;i<30;i++)join(s,'Team '+i,'p'+i,'hash'+i);cmd(s,'START');
- for(let i=0;i<50;i++){cmd(s,'OPEN',i*1000,{seconds:30});for(let j=0;j<30;j++){const v=vote(s,'p'+j,j%2?'A':'B',i*1000+1);assert.deepEqual(vote(s,'p'+j,j%2?'A':'B',i*1000+2),v);assert.throws(()=>vote(s,'p'+j,'B',i*1000+3,'different'),/ALREADY_VOTED/)}cmd(s,'CLOSE');cmd(s,'REVEAL');cmd(s,'NEXT')}
- assert.equal(s.phase,'FINISHED');assert.equal(Object.keys(s.votes).length,1500);assert.equal(scores(s).filter(p=>p.score===5000).length,15);assert.equal(scores(s).filter(p=>p.score===0).length,15)
+ for(let i=0;i<50;i++){
+   const start=i*1000;
+   cmd(s,'OPEN',start,{seconds:30});
+   for(let j=0;j<30;j++){
+     const player='p'+j,option=j%2?'A':'B';
+     const v=vote(s,player,option,start+1);
+     assert.deepEqual(vote(s,player,option,start+2),v);
+     assert.throws(()=>vote(s,player,option==='A'?'B':'A',start+3,'different'),/STALE_VOTE/);
+   }
+   cmd(s,'CLOSE',start+4);cmd(s,'REVEAL',start+5);cmd(s,'NEXT',start+6);
+ }
+ assert.equal(s.phase,'FINISHED');assert.equal(Object.keys(s.votes).length,1500);
+ assert.equal(scores(s).filter(p=>p.score===50000).length,15);
+ assert.equal(scores(s).filter(p=>p.score===0).length,15);
 });
+
+test('only the current vote can be changed, retries are idempotent and ids stay private',()=>{
+ let s=init();
+ join(s,'First','one','hash1');join(s,'Other','two','hash2');
+ cmd(s,'START',0,{autoOpen:true,seconds:10});
+ vote(s,'one','A',100,'first-id');
+ vote(s,'two','B',250,'other-id');
+ const before=createProjector(s,300);
+ assert.equal(before('player','one').ownVoteId,'first-id');
+ for(const view of [before('player','two'),before('display'),before('host')])
+   assert.doesNotMatch(JSON.stringify(view),/first-id/);
+ const revision=s.revision;
+ assert.throws(()=>vote(s,'one','B',400,'first-id','first-id'),/COMMAND_CONFLICT/);
+ assert.throws(()=>vote(s,'one','B',450,'second-id','other-id'),/STALE_VOTE/);
+ assert.throws(()=>vote(s,'one','B',500,'second-id'),/STALE_VOTE/);
+ assert.equal(s.revision,revision);
+ const update=vote(s,'one','B',1000,'second-id','first-id');
+ assert.deepEqual(vote(s,'one','B',1500,'second-id','first-id'),update);
+ assert.equal(s.revision,revision+1);
+ assert.equal(before('player','one').ownVote,'A');
+ s=JSON.parse(JSON.stringify(s));
+ const restored=snapshot(s,'player','one',2000);
+ assert.equal(restored.ownVote,'B');assert.equal(restored.ownVoteId,'second-id');
+ assert.equal(restored.voteCount,2);assert.equal(restored.ownScore,0);
+ assert.throws(()=>vote(s,'one','A',2200,'late-id','first-id'),/STALE_VOTE/);
+ vote(s,'one','A',2500,'third-id',restored.ownVoteId);
+ vote(s,'one','B',5000,'fourth-id','third-id');
+ vote(s,'one','B',9000,'same-option');
+ assert.equal(tick(s,10000),true);
+ cmd(s,'REVEAL',10001);
+ const result=snapshot(s,'player','one',10002);
+ assert.equal(result.ownDelta,750);
+ assert.deepEqual(result.result.distribution,[{id:'A',count:0},{id:'B',count:2}]);
+ assert.equal(Object.keys(s.votes).length,2);
+});
+
+test('server time excludes pauses and scores the last real change, even after reload',()=>{
+ let s=init();
+ for(const id of ['early','edited','late','wrong','absent'])join(s,id,id,'hash-'+id);
+ cmd(s,'START');cmd(s,'OPEN',1000,{seconds:10});
+ vote(s,'early','B',1000);
+ vote(s,'edited','A',1500,'initial');
+ vote(s,'wrong','A',2000);
+ cmd(s,'PAUSE',3000);
+ assert.throws(()=>vote(s,'edited','B',4000,'changed','initial'),/WRONG_PHASE/);
+ s=JSON.parse(JSON.stringify(s));
+ cmd(s,'RESUME',23000);cmd(s,'PAUSE',25000);cmd(s,'RESUME',40000);
+ assert.equal(s.deadline,46000);
+ castVote(s,'edited',{questionId:'q01',optionId:'B',commandId:'changed',previousVoteId:'initial',
+   receivedAt:1000,points:1000,remaining:10000},42530);
+ vote(s,'late','B',45999);
+ assert.throws(()=>vote(s,'edited','A',46000,'expired','changed'),/WRONG_PHASE/);
+ assert.equal(s.phase,'CLOSED');
+ cmd(s,'REVEAL',46001);
+ // 3470 ms remain of the original 10 s at the edit. 673.5 rounds to 674.
+ const expected=[['early',1000],['edited',674],['late',500],['absent',0],['wrong',0]];
+ for(const [id,score] of expected)assert.equal(snapshot(s,'player',id,46002).ownDelta,score);
+ cmd(s,'STANDINGS',46003);
+ const view=createProjector(structuredClone(s),46004);
+ assert.deepEqual(view('display').ranking.map(p=>[p.name,p.score]),expected);
+ for(const [id,score] of expected){
+   assert.equal(view('player',id).ownCorrect,score>0?1:0);
+   assert.equal(view('player',id).ownScore,score);
+ }
+ assert.equal(view('player','edited').ownRank,2);
+ assert.equal(view('player','wrong').ownRank,4);
+});
+
 test('before reveal secret answer absent in all public phases',()=>{const s=init();join(s,'Player','p','secret-token');cmd(s,'START');for(const phase of ['MEDIA','OPEN','PAUSED','CLOSED']){if(phase==='OPEN')cmd(s,'OPEN',0,{seconds:30});if(phase==='PAUSED')cmd(s,'PAUSE',1);if(phase==='CLOSED')cmd(s,'CLOSE');let text=JSON.stringify(snapshot(s,'player','p',0));assert.doesNotMatch(text,/SECRET_ANSWER|secret-token|hostAnswer|correct/)}cmd(s,'REVEAL');assert.equal(snapshot(s,'display',null,0).result.correct,'B')});
 test('server deadline, pause/resume, no early reveal',()=>{const s=init();join(s,'Player','p','hash');cmd(s,'START');assert.throws(()=>cmd(s,'REVEAL'),/WRONG_PHASE/);cmd(s,'OPEN',1000,{seconds:30});cmd(s,'PAUSE',11000);assert.equal(s.remaining,20000);assert.throws(()=>vote(s,'p'),/WRONG_PHASE/);cmd(s,'RESUME',50000);assert.equal(s.deadline,70000);assert.equal(tick(s,70000),true);assert.throws(()=>vote(s,'p','B',70000),/WRONG_PHASE/)});
-test('void removes score and tie ranks stable',()=>{const s=init();join(s,'Player','p','hash');join(s,'Other','other','hash2');cmd(s,'START');cmd(s,'OPEN',0,{seconds:null});vote(s,'p');cmd(s,'CLOSE');cmd(s,'REVEAL');assert.equal(scores(s)[0].score,100);cmd(s,'VOID');assert.deepEqual(scores(s).map(x=>x.rank),[1,1])});
+test('void removes score and tie ranks stable',()=>{const s=init();join(s,'Player','p','hash');join(s,'Other','other','hash2');cmd(s,'START');cmd(s,'OPEN',0,{seconds:null});vote(s,'p');cmd(s,'CLOSE');cmd(s,'REVEAL');assert.equal(scores(s)[0].score,1000);cmd(s,'VOID');assert.deepEqual(scores(s).map(x=>x.rank),[1,1])});
 test('commands idempotent and stale protected',()=>{const s=init();const c={type:'START',expectedPhase:'LOBBY',questionId:null,commandId:'same'};const r=command(s,c,0);assert.equal(command(s,c,1),r);assert.throws(()=>command(s,{...c,type:'NEXT'},1),/COMMAND_CONFLICT/);assert.throws(()=>command(s,{...c,commandId:'new'},1),/STALE_STATE/)});
 test('room locks join after start and validates names',()=>{const s=init();assert.throws(()=>join(s,'X','x','token'),/INVALID_NAME/);join(s,'Player','p','hash');assert.throws(()=>join(s,'player','p2','hash2'),/NAME_TAKEN/);cmd(s,'START');assert.throws(()=>join(s,'Other','other','hash3'),/ROOM_LOCKED/)});
 test('QR generator real matrix with quiet zone',()=>{const svg=qrSvg('https://hellevoet4-quizshow.hello-coin-app.workers.dev/join/ABCD123456');assert.match(svg,/viewBox="0 0 [0-9]+ [0-9]+"/);assert.match(svg,/M4 4h1v1h-1z/);assert.ok(svg.length>1000)});
@@ -119,10 +199,10 @@ test('one projection per revision isolates player scores and post-reveal feedbac
  }
  cmd(s,'CLOSE');cmd(s,'REVEAL');
  const after=createProjector(s,4);
- assert.equal(after('player','p1').ownDelta,100);
+ assert.equal(after('player','p1').ownDelta,1000);
  assert.equal(after('player','p2').ownDelta,0);
  assert.equal(after('player','p3').ownDelta,0);
- assert.equal(after('player','p1').ownScore,100);
+ assert.equal(after('player','p1').ownScore,1000);
  assert.equal(after('display','p1').ownDelta,undefined);
  assert.equal(after('display','p1').ownName,undefined);
  assert.equal(after('player','p1').ownRank,undefined);
@@ -157,6 +237,22 @@ test('correct counts and tied ranks are private until standings, survive reload 
  cmd(s,'BREAK');
  assert.equal(snapshot(s,'player','a',11).ownRank,undefined);
  assert.equal(snapshot(s,'player','a',11).ownCorrect,undefined);
+});
+
+test('persisted legacy points survive a reload and count alongside newly timed answers',()=>{
+ const s=init();
+ join(s,'First','one','hash1');
+ // Original persisted vote shape, before the server stored a speed score.
+ s.index=0;s.phase='REVEALED';s.revealed=['q01'];
+ s.votes['q01:one']={optionId:'B',commandId:'old',receivedAt:1000};
+ assert.equal(snapshot(s,'player','one',2000).ownDelta,100);
+ cmd(s,'NEXT',3000,{autoOpen:true,seconds:10});
+ vote(s,'one','B',8000,'new');
+ cmd(s,'CLOSE',9000);cmd(s,'REVEAL',9100);cmd(s,'STANDINGS',9200);
+ const view=snapshot(structuredClone(s),'player','one',9300);
+ assert.equal(view.ownScore,850);
+ assert.equal(view.ownCorrect,2);
+ assert.equal(view.ranking[0].score,850);
 });
 
 test('automatic opening starts and advances text questions, while video retains viewing phase',()=>{

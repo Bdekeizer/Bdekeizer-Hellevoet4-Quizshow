@@ -20,7 +20,7 @@ Voorgestelde Cloudflare-config: binding ROOM -> QuizRoom, migration v1 met new_s
 |---|---|---|
 | LOBBY | intro/start, join lock, kick | join |
 | MEDIA | afspelen, open answers | wacht, video op TV |
-| OPEN | pauze, close | exact één stem binnen deadline |
+| OPEN | pauze, close | één wijzigbare stem per speler tot de deadline |
 | PAUSED | resume, close | wacht |
 | CLOSED | reveal | wacht |
 | REVEALED | next/standings, void | ziet eigen score en juist antwoord |
@@ -30,13 +30,13 @@ Voorgestelde Cloudflare-config: binding ROOM -> QuizRoom, migration v1 met new_s
 
 Intro en rondetitel zijn presentatiestatussen; ze veranderen geen score. Een vraag kan pas scoren bij reveal (of deterministisch berekend op reeds gesloten stemmen). Automatisch sluiten via DO alarm + check bij elke submit/open/snapshot. Bij alarm-retry state check. Deadline is epoch milliseconden of null bij geen timer. Pauze bevriest resterende tijd, stem niet mogelijk. Resume berekent nieuw deadline vanaf server-time. Vote exact op deadline is te laat. Bij refresh ontvangt client serverNow en deadline, volgt lokale countdown, geen polling per seconde. Voor alle state changes: expected revision, event sequence en commandId. Na reveal nooit opnieuw dezelfde vraag openen; eventuele nieuwe contentversie alleen nieuwe room.
 
-Scoring: +100 correct, +0 fout/geen antwoord. Score = som van revealed, niet-void vragen. Tiebreak optionele apart gelockte vraag zonder reguliere score; gedeelde ranking als die ontbreekt. Scorecorrectie via void met audit, herbereken score, geen handmatige puntenedit.
+Een goed antwoord levert 500 tot 1.000 punten op volgens de regel in 0.10.0. Een fout of ontbrekend antwoord levert nul op. Score = som van revealed, niet-void vragen. Tiebreak optionele apart gelockte vraag zonder reguliere score; gedeelde ranking als die ontbreekt. Scorecorrectie via void met audit, herbereken score, geen handmatige puntenedit.
 
 ## 3. Datamodel (SQLite per room)
-- room: id, code, quiz_version, phase, mode, current_question_id, revision, deadline_ms, remaining_ms, join_locked, timestamps.
+- room: id, code, quiz_version, phase, mode, current_question_id, revision, deadline_ms, remaining_ms, duration_ms, join_locked, timestamps.
 - participant: id, nickname, normalized_name, status, token_hash, joined_at; UNIQUE normalized_name binnen room. Team = participant; geen meerdere antwoordgevers.
 - question: id, ordinal, round_id, intro, prompt, options JSON, correct_option, explanation, media_id, timer_seconds; privé snapshot.
-- vote: participant_id, question_id, option_id, server_received_at, command_id; PK(participant_id,question_id), uniek command_id per actor.
+- vote: participant_id, question_id, option_id, server_received_at, points_if_correct, command_id; PK(participant_id,question_id), uniek command_id per actor.
 - question_result: question_id, revealed_at, voided_at, reason; scores deterministisch uit votes + result afleidbaar. Cache optioneel, atomair bijgewerkt.
 - command_result: actor_id, command_id, request_hash, response, created_at; replay geeft eerdere response, gewijzigde payload bij zelfde ID conflict.
 - event: sequence, type, public_payload (alleen allowlist), host audit payload apart, timestamp. Retentie beperkt; reconnect gebruikt snapshot.
@@ -87,7 +87,7 @@ Response: `{accepted:true, revision:43}`, of fout met code `NOT_AUTHORIZED | INV
 WS: `{v:1,type:"snapshot",seq:43,serverNow:...,data:{...}}`. Full snapshot bij join/reconnect, vervolgens versioned event/snapshot. Clients negeren oudere seq; bij gap nieuwe snapshot. Exponential backoff met jitter; UI toont reconnect status. Geen score of answer key in client vóór reveal. Publieke snapshot allowlist: phase, vraagnummer, ronde, prompt, opties, deadline, ontvangen aantal (geen individuele keuze), eigen stembevestiging. Na reveal juist antwoord, eigen resultaat, geaggregeerde verdeling; ranking alleen op hostactie. Host snapshot apart. Deel nooit host-only data in algemene broadcast.
 
 ## 6. UI details
-- /join/:code en /play: nickname input, status, opties als grote tekstknoppen, bevestiging (geen mogelijkheid wijzigen), persoonlijk resultaat. Geen snelheidspunten.
+- /join/:code en /play: nickname input, status, opties als grote tekstknoppen, bevestigde en wijzigbare keuze, persoonlijk resultaat met snelheidspunten.
 - /display: fullscreen lobby QR + handmatige URL/code, 16:9 safe margins, leesbaarheid op afstand, intro/video en vraag los, live count, pause/leaderboard/podium. TV niet nodig voor deelname maar wel voor media. Geen geluid op mobiel.
 - /host: current/next preview, private answer, timer slider/presets, media controls, verbonden count en votes count, keyboard shortcuts met focus guard, prevent double action, bevestiging destructieve acties. Fullscreen TV via tweede browservenster. Media preflight en lokaal alternatief. Start/lock/end/void alleen met confirmation waar risico.
 - Eigen stijltokens: dark navy #101C35, clubrood #C42D40, blauw #2A5598, wit #F8FAFC. Antwoordkaarten met duidelijke letter en tekst, geen gekopieerde Kahoot-visuals. Contrast WCAG AA, grote hit targets, reduced motion. Gebruik alleen goedgekeurde foto's en media.
@@ -129,14 +129,14 @@ De kampquiz gebruikt uitsluitend individuele deelname voor nieuwe sessies. Het i
 Herstel op verzoek het donkere stadionthema van 0.3.0 voor alle schermen. Behoud de nieuwe fotolobby, desktopfoto's, stemstatus, automatisch openen en individuele deelname. De stadionachtergrond blijft een openbare illustratie zonder privébeelden.
 
 ## 0.5.0 Studio
-Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de display-projectie en host-geautoriseerde acties. De normale route door de avond bestaat uit intro, start, 50 vragen, tussenstand en pauze na vraag 30 en eindstand. De presentatie onthult alleen op verzoek. Studio sluit na de laatste stem of de deadline. De presentatie opent de stemmen na de aanloop en staat VAR-onthulling pas na de afloop toe. Oefenen gebruikt een afgeschermde, aparte sessie met vrije vraagkeuze. Bestaande kamers en aparte regie blijven bruikbaar. Zie het goedgekeurde implementatieplan van 26 december 2026.
+Een veilige presentatie in hetzelfde venster als /host gebruikt alleen de display-projectie en host-geautoriseerde acties. De normale route door de avond bestaat uit intro, start, 50 vragen, tussenstand en pauze na vraag 30 en eindstand. De presentatie onthult alleen op verzoek. Bij een getimede vraag met deelnemers sluit Studio bij de deadline of eerder op verzoek van de presentator. De presentatie opent de stemmen na de aanloop en staat VAR-onthulling pas na de afloop toe. Oefenen gebruikt een afgeschermde, aparte sessie met vrije vraagkeuze. Bestaande kamers en aparte regie blijven bruikbaar. Zie het goedgekeurde implementatieplan van 26 december 2026.
 
 ## Quizavond met één presentatiescherm
 
 - De quizmaster start Studio in één venster. Op het gedeelde scherm staan de QR-code, het webadres en de spelcode. Elke nieuwe spelcode bestaat uit precies tien cijfers, inclusief eventuele voorloopnullen. De code is een verwijzing naar het spel. Alleen een geldige quizmastersessie geeft toegang tot de bediening.
 - Een scan en handmatige invoer openen dezelfde inschrijving. Iedere speler voert één naam in. Nieuwe inschrijvingen sluiten bij vraag 1. De originele spelerscookie herstelt deelname, stem en punten in dezelfde browser.
 - In nieuwe Studio-spellen en testavonden toont het grote scherm de vraag, beelden, antwoordopties en het aantal stemmen. De telefoon krijgt het vraagnummer, de ronde, de timer en de antwoordknoppen met dezelfde letters en teksten. De vraagtekst, videobestanden en bediening blijven op het presentatiescherm. De lobby behoudt de teamfoto’s.
-- Tijdens een fragment wacht de telefoon op het einde. Alleen tijdens OPEN kan iedere speler eenmaal antwoorden. Na ontvangst van de stem verschijnt een bevestiging. De laatste stem of de deadline sluit de vraag. Pas na onthulling verschijnen het goede antwoord en de persoonlijke punten. De aparte regie en eerder aangemaakte spellen behouden hun oude weergave.
+- Tijdens een fragment wacht de telefoon op het einde. Alleen tijdens OPEN kan iedere speler antwoorden of de eigen keuze wijzigen. Na ontvangst van de stem verschijnt een bevestiging. De timer blijft doorlopen als alle spelers al hebben gestemd. Pas na onthulling verschijnen het goede antwoord en de persoonlijke punten. De aparte regie en eerder aangemaakte spellen behouden hun oude weergave.
 
 ## 0.6.0 Testavond zonder wachtwoord
 
@@ -160,3 +160,9 @@ De intro, kijkvragen en VAR beginnen direct in een schermvullend vlak met behoud
 ## 0.9.1 Quizavond zonder wachtwoord
 
 Een besloten presentatielink op `/avond#…` geeft dertig dagen toegang tot **Start quizavond** op deze laptop. De browser verwijdert het fragment direct. Het spel heeft alle vijftig vragen en echte deelnemers. Een nieuwe uitnodiging geeft alleen het recht om eigen quizavonden te starten. Een aparte beveiligde cookie per spel geeft de bediening voor de levensduur van dat spel, maximaal 24 uur. De presentator kan de eigen avond hervatten, presenteren en scores downloaden. Een spelcode, QR-code of testlink geeft geen bedieningsrechten. De aparte regie, oplossingen vooraf en het uitgeven van nieuwe links blijven bij de beheerder. Er wordt geen privé-inhoud vrij op internet gezet.
+
+## 0.10.0 Wijzigen en snelheid
+
+De laatst geaccepteerde keuze per speler telt. Tijdens OPEN kan de speler van optie wisselen, ook nadat iedereen heeft gestemd. De server sluit bij de deadline of op verzoek van de quizmaster. Alleen zonder timer of bij een test met uitsluitend bots sluit Studio na de laatste stem. Pauzeren, sluiten en het bereiken van de deadline blokkeren wijzigingen. Een herhaald verzoek mag geen oude stem terugzetten. Wijzigingen verwijzen daarom naar het nummer van de laatst bevestigde stem van deze speler.
+
+Bij een goed antwoord is de score 500 plus 500 maal het resterende deel van de stemtijd, afgerond op hele punten. De server berekent die waarde bij de laatste keuze. Een tweede tik op dezelfde optie heeft geen effect. Het fragment en pauzes tellen niet mee. Zonder timer is een juist antwoord 1.000 punten waard. Een onjuist, ontbrekend of vervallen antwoord levert nul op. Onthulling, klassement en export gebruiken dezelfde telling. Reeds toegekende punten veranderen niet.

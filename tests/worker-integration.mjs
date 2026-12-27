@@ -35,8 +35,8 @@ test('Worker router, host auth, SQLite room, 30 joins, private projections, vote
  const correct=s.hostAnswer.id;const rs=await Promise.all(players.map((cookie,i)=>req(base+'/vote',{questionId:s.question.id,optionId:correct,commandId:'vote'+i},cookie)));
  assert.ok(rs.every(r=>r.status===200),JSON.stringify(rs.map(r=>r.status)));
  assert.equal((await req(base+'/vote',{questionId:s.question.id,optionId:correct,commandId:'vote0'},players[0])).status,200);
- await hostCmd('CLOSE');await hostCmd('REVEAL');assert.equal(s.ranking[0].score,100);assert.equal(s.ranking.length,30);
- const again=await req(base+'/snapshot',undefined,players[0]);assert.equal(again.data.ownScore,100);assert.equal(again.data.ownVote,correct);assert.equal(again.data.result.correct,correct);
+ await hostCmd('CLOSE');await hostCmd('REVEAL');assert.equal(s.ranking[0].score,1000);assert.equal(s.ranking.length,30);
+ const again=await req(base+'/snapshot',undefined,players[0]);assert.equal(again.data.ownScore,1000);assert.equal(again.data.ownVote,correct);assert.equal(again.data.result.correct,correct);
  assert.equal((await req(base+'/results',undefined,players[0])).status,403);
  const csv=await req(base+'/results',undefined,login.cookie);assert.equal(csv.status,200);assert.match(csv.data,/Testspeler 0/);
 });
@@ -241,7 +241,9 @@ test('Studio preflight checks KV inventory without downloading media; rehearsal 
  assert.equal(view.phase,'OPEN');assert.equal(view.hostAnswer,undefined);
 });
 
-test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, timer pause and VAR',async()=>{
+test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, timer pause and VAR',async t=>{
+ // Run both simulated evenings against identical server-side response times.
+ t.mock.timers.enable({apis:['Date'],now:Date.now()});
  const auth=(await req('/api/login',{password:'synthetic-test-secret-not-production'})).cookie;
  async function simulate(){
    const room=await req('/api/host/create',{mode:'individual',studio:true,practice:false},auth);
@@ -273,22 +275,35 @@ test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, tim
      if(i===18){await step('PAUSE');await step('RESUME')}
      assert.equal(s.phase,'OPEN');
      assert.equal(s.result,undefined);assert.equal(s.hostAnswer,undefined);
+     t.mock.timers.setTime(Date.now()+15000);
      const votes=await Promise.all(players.map((cookie,j)=>req(base+'/vote',{
        commandId:'vote'+j+'-'+i,questionId:s.question.id,optionId:s.question.options[j%s.question.options.length].id
      },cookie)));
      count+=votes.filter(r=>r.status===200).length;
      const retry={commandId:'vote0-'+i,questionId:s.question.id,optionId:s.question.options[0].id};
      assert.equal((await req(base+'/vote',retry,players[0])).status,200);
-     assert.equal((await req(base+'/vote',{...retry,commandId:'changed'},players[0])).status,409);
+     const changed={...retry,commandId:'changed-'+i,optionId:s.question.options[1].id};
+     const stale=await req(base+'/vote',changed,players[0]);
+     assert.equal(stale.status,409);assert.equal(stale.data.error,'STALE_VOTE');
      s=await screen();
-     assert.equal(s.voteCount,30);assert.equal(s.phase,'CLOSED');assert.equal(s.result,undefined);
+     assert.equal(s.voteCount,30);assert.equal(s.phase,'OPEN');assert.equal(s.result,undefined);
      if(i===20){
        for(const player of players.slice(0,10)){
          const rejoin=await req(base+'/join',{name:'ignored'},player);
          assert.equal(rejoin.cookie,player);
-         assert.ok((await req(base+'/snapshot',undefined,player)).data.ownVote);
+         const before=(await req(base+'/snapshot',undefined,player)).data;
+         assert.ok(before.ownVote&&before.ownVoteId);
+         const edit={...changed,commandId:crypto.randomUUID(),previousVoteId:before.ownVoteId,
+           optionId:s.question.options.find(option=>option.id!==before.ownVote).id};
+         assert.equal((await req(base+'/vote',edit,player)).status,200);
+         assert.equal((await req(base+'/vote',edit,player)).status,200);
+         const after=(await req(base+'/snapshot',undefined,player)).data;
+         assert.equal(after.ownVoteId,edit.commandId);assert.equal(after.ownVote,edit.optionId);
+         assert.equal(after.voteCount,30);
        }
      }
+     await step('CLOSE');
+     assert.equal(s.phase,'CLOSED');assert.equal(s.result,undefined);
      if(s.question.media?.before&&i>=41){
        assert.equal((await req(base+'/media/s-'+i+'b.mp4',undefined,players[0])).status,403);
        await step('OUTCOME');
@@ -302,6 +317,10 @@ test('Two Studio runs, 30 concurrent players, 50 questions, rejoin, retries, tim
      await step('NEXT');
    }
    assert.equal(count,1500);assert.equal(s.phase,'FINISHED');assert.equal(s.ranking.length,30);
+   const final=(await req(base+'/snapshot',undefined,players[0])).data;
+   assert.ok(Number.isInteger(final.ownCorrect));
+   assert.equal(final.ownScore,750*final.ownCorrect);
+   assert.equal(final.ownScore,s.ranking.find(p=>p.name===final.ownName).score);
    const csv=await req(base+'/results',undefined,auth);assert.equal(csv.status,200);
    assert.equal(csv.data.split('\r\n').length,31);
    return {ranking:s.ranking,csv:csv.data};
@@ -360,6 +379,13 @@ test('A test invitation creates only a new test, with controls scoped to that te
  assert.equal(s.voteCount,5);assert.equal(s.count,6);assert.equal(s.phase,'OPEN');
  assert.equal(s.result,undefined);assert.equal(s.hostAnswer,undefined);
  assert.ok((await req(base+'/vote',{questionId:s.question.id,optionId:s.question.options[0].id,trialTurn:s.trialTurn,commandId:'ok'},phone)).data.accepted);
+ assert.equal((await view()).phase,'OPEN');
+ const edit={questionId:s.question.id,optionId:s.question.options[1].id,trialTurn:s.trialTurn,
+   commandId:'update',previousVoteId:'ok'};
+ assert.equal((await req(base+'/vote',edit,phone)).status,200);
+ assert.equal((await view()).voteCount,6);
+ assert.equal((await req(base+'/command',{...command,type:'CLOSE',commandId:'close',
+   expectedPhase:'OPEN',questionId:s.question.id,trialTurn:s.trialTurn},trial.cookie)).status,200);
  assert.equal((await view()).phase,'CLOSED');
  assert.equal((await req('/api/room/'+live.data.code+'/snapshot?role=display',undefined,auth)).data.count,0);
 });

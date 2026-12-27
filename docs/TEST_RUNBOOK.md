@@ -3,8 +3,8 @@
 ## 1. Testmatrix
 | Test | Niveau | Verwacht |
 |---|---|---|
-| Juiste/foute/niet-ingestuurde stem | unit | 100/0/0 |
-| Dubbele stem/replay | unit + integration | eerste stem blijft, geen extra punten |
+| Juiste/foute/niet-ingestuurde stem | unit | 500–1.000 / 0 / 0 |
+| Dubbele stem/replay | unit + integration | laatst bevestigde keuze blijft, geen extra punten |
 | Exact deadline/hostpauze | unit + integration | late stem afgewezen; resume behoudt tijd |
 | Onthullen vóór sluiten/next vóór reveal | unit | geweigerd |
 | Public JSON vóór reveal | unit + E2E | geen correctOptionId, uitleg, antwoordasset of individuele keuze |
@@ -39,12 +39,12 @@
 
 1. Open op de presentatielaptop de privébuild en controleer de automatische tests uit README.md. Controleer het tijdstip van de eerste vraag en de pauze, het aantal stemmen, de laatste VAR-afloop en de eindstand. De standaardroute telt 114 hoofdacties vanaf de intro. Test na een herhaling dat een vorig videosignaal geen effect heeft.
 2. Repeteer op locatie met laptop, HDMI en tv in duplicatiestand. Zet meldingen en sluimerstand uit. Controleer 60/60 bestanden, testtoon, de echte intro met geluid, oefenvragen 1, 6, 30, 41 en 50 en de leesbaarheid vanaf de achterste stoel. Controleer QR vanaf een iPhone en Android, streef naar minder dan 30 seconden van scan tot lobby. Wissel van portret naar landschap en test kort vergrendelen.
-3. Gebruik een nieuwe sessie voor de avond. Kies Start quizavond, toon de QR-code en laat de aanwezigen aansluiten. Eén quizmaster bedient spatie, een tweede leest voor en de derde controleert het aantal stemmen en de stand. Start de intro en daarna vraag 1. De laatste stem of de deadline sluit de vraag. Spatie onthult. VAR vraagt een extra druk voor de afloop. Exporteer na vraag 10, 30, 40 en 50. Vraag 30 gaat via de tussenstand naar de pauze.
+3. Gebruik een nieuwe sessie voor de avond. Kies Start quizavond, toon de QR-code en laat de aanwezigen aansluiten. Eén quizmaster bedient spatie, een tweede leest voor en de derde controleert het aantal stemmen en de stand. Start de intro en daarna vraag 1. Wacht op de deadline of kies Meer → Sluit antwoorden. Spatie onthult. VAR vraagt een extra druk voor de afloop. Exporteer na vraag 10, 30, 40 en 50. Vraag 30 gaat via de tussenstand naar de pauze.
 4. Oefen het noodpakket zonder internet. Controleer dat de presentatie de juiste vraag opent met het nummer en Enter. Print één blanco antwoordblad per speler.
 
 ### Eén groot scherm en twee telefoons
 
-Open Studio en kies **Start quizavond**. Controleer het webadres en tien cijfers op de tv. Laat één telefoon de QR-code scannen en de andere de code handmatig invoeren. Gebruik twee verschillende namen. Controleer op de presentatie twee deelnemers en start de intro en vraag 1. Dezelfde gekleurde antwoordknoppen moeten op beide telefoons staan, met letters en tekst. Controleer dat de vraag en de film uitsluitend op het grote scherm staan. Stem op telefoon 1, scan opnieuw in dezelfde browser en controleer de bevestiging. Stem op telefoon 2 en controleer dat de vraag sluit. Onthul pas daarna het antwoord en controleer de individuele punten. Herhaal met een kijkvraag en VAR.
+Open Studio en kies **Start quizavond**. Controleer het webadres en tien cijfers op de tv. Laat één telefoon de QR-code scannen en de andere de code handmatig invoeren. Gebruik twee verschillende namen. Controleer op de presentatie twee deelnemers en start de intro en vraag 1. Dezelfde gekleurde antwoordknoppen moeten op beide telefoons staan, met letters en tekst. Controleer dat de vraag en de film uitsluitend op het grote scherm staan. Stem op telefoon 1, scan opnieuw in dezelfde browser en controleer de bevestiging. Stem op telefoon 2 en wissel daarna op telefoon 1 van optie. De teller blijft op twee. Wacht tot de timer afloopt en controleer dat de knoppen dan geblokkeerd zijn. Onthul pas daarna het antwoord en controleer de individuele punten. Herhaal met een kijkvraag en VAR.
 
 Voer lokaal met de demo of een besloten proefversie ook `python3 tests/one_screen_browser.py` uit. Deze controle gebruikt de QR-bestemming en het invoerveld. Test de daadwerkelijke scan ook op locatie.
 
@@ -103,3 +103,7 @@ Voer lokaal `python3 tests/one_screen_browser.py`, `python3 tests/studio_browser
 Open de presentatielink in een schoon profiel. Controleer dat de link uit de adresbalk verdwijnt, kies Start quizavond en controleer dat er nul fictieve deelnemers zijn. Scan de QR-code met een tweede browser en stem op een echte vraag. Herlaad tijdens het spel en hervat ook via de startpagina. Controleer dat een andere presentator, een tester en een speler dit spel niet kunnen bedienen. Controleer de score-export en de toegang tot een apart tv-venster.
 
 Start de lokale server zoals bij de Studio-proef en gebruik `python3 tests/night_browser.py` voor de controle met vier afzonderlijke browserprofielen. Gebruik voor de proef buiten de lokale omgeving een nieuwe eigen avond. Deel de presentatielink nooit via het scherm of het logboek.
+
+## 0.10.0 Wijzigen en snelheid
+
+Test met één echte deelnemer in de testavond en twee in de quizavond. Laat iedereen kiezen en wissel daarna van antwoord. Controleer dat de teller gelijk blijft, de laatste keuze na herladen terugkomt en de timer blijft lopen. Een tik op dezelfde optie of een herhaald verzoek mag de snelheid niet veranderen. Test pauze, hervatten, einde timer, handmatig sluiten en een vraag zonder timer. Controleer de score bij onthulling, het aantal goede antwoorden en de geëxporteerde stand. Controleer ook de vernieuwde uitleg van de eerste VAR-vraag na de afloop.

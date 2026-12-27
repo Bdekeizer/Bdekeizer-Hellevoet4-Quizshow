@@ -110,6 +110,7 @@ def run():
         host.evaluate("""async ([url,data])=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error('command '+r.status+' '+(await r.text()).slice(0,100))}""",[api+'/command',data])
         state=snapshot()
     step('START')
+    score=0
     for i in range(1,51):
         q=state['question'];assert q['ordinal']==i
         media=q.get('media') or {}
@@ -122,19 +123,32 @@ def run():
             ui_test(phone,'player','open',i,size,len(q['options']))
         if media.get('before'):
             assert tv.evaluate("()=>window.lastVideo===document.querySelector('video')")
+        choice=None
         if media.get('before') or i in [1,11,21,31]:
             # Exercise real touch on both narrow and wide layouts, including the last answer.
             phone.set_viewport_size(dict(width=360,height=640) if i%2 else dict(width=844,height=390))
             with phone.expect_response(lambda r:r.url.endswith('/vote')) as result:
                 phone.locator('button[data-option]').last.tap()
             if result.value.status!=200:failures['mobile vote'].append(i)
+            choice=q['options'][-1]['id']
+            phone.wait_for_selector(f'button[data-option="{choice}"][aria-pressed=true]')
+            if i==1:
+                for size in sizes:ui_test(phone,'player','selected',i,size,len(q['options']))
+                choice=q['options'][0]['id']
+                phone.tap(f'button[data-option="{choice}"]:enabled')
+                phone.wait_for_selector(f'button[data-option="{choice}"][aria-pressed=true]')
         step('CLOSE')
+        assert state['voteCount']==int(choice is not None)
         if media.get('after'):
             step('OUTCOME')
             assert 'result' not in state or state['result'] is None
             do_media(tv,media['after'],i,'after')
             phone.wait_for_selector('.phase-OUTCOME .video')
         step('REVEAL')
+        phone.wait_for_function("n=>state.phase==='REVEALED' && state.question.ordinal===n",arg=i)
+        delta=1000 if choice==state['result']['correct'] else 0
+        score+=delta
+        assert phone.evaluate("[state.ownVote,state.ownDelta,state.ownScore]")==[choice,delta,score]
 
         if i==1 or i==10 or i==30 or i>=40:
             phone.wait_for_selector('.answer.correct')

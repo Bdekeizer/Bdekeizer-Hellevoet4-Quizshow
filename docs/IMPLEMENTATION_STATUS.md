@@ -1,5 +1,11 @@
 # Implementatiestatus • 27 december 2026
 
+## Release 0.10.0
+
+- De telefoon en laptop ondersteunen wisselen tot de deadline. De server bewaart per speler één keuze en het moment van de laatste wijziging. Stand, persoonlijke score en export gebruiken dezelfde puntentelling.
+- Alle 49 unittests en 12 integratietests slaagden. De integraties zijn op demo en privébuild herhaald, inclusief twee volledige spellen met dertig gesimuleerde spelers. De lokale Chromium-proeven omvatten onder meer Studio, de testavond, de presentatielink, mobiel, netwerkherstel en vijftig vragen met 23 fragmenten.
+- De privépublicatie bevat de gecorrigeerde eerste VAR-vraag. Op de testserver zijn twee mobiele browserprofielen via de QR-code aangesloten. Wisselen na de laatste stem, herladen, sluiten op tijd, VAR-afloop, uitleg en verschillende scores voor twee goede keuzes zijn gecontroleerd. De videobestanden bleven gelijk. Controleer voor de avond nog op de eigen telefoons en de tv.
+
 ## Release 0.9.1
 
 - De presentatielink opent een echte quizavond met één laptop en individuele telefoons. De knop om te starten is bereikbaar zonder het beheerderswachtwoord. Hervatten en de score-export blijven beschikbaar voor de browser die het spel heeft aangemaakt.
